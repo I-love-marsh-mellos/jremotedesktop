@@ -72,6 +72,32 @@ public class WebSocketServer {
             return new String(payload, StandardCharsets.UTF_8);
         }
 
+        public void send(String message) {
+            try {
+                byte[] payload = message.getBytes(StandardCharsets.UTF_8);
+                int payloadLength = payload.length;
+                ByteArrayOutputStream frame = new ByteArrayOutputStream();
+                frame.write(0x81);
+                if (payloadLength <= 125) {
+                    frame.write(payloadLength);
+                } else if (payloadLength <= 65535) {
+                    frame.write(126);
+                    frame.write((payloadLength >> 8) & 0xFF);
+                    frame.write(payloadLength & 0xFF);
+                } else {
+                    frame.write(127);
+                    for (int i = 7; i >= 0; i--) {
+                        frame.write((payloadLength >> (8 * i)) & 0xFF);
+                    }
+                }
+                frame.write(payload);
+                out.write(frame.toByteArray());
+                out.flush();
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+        }
+
         @Override
         public void run() {
             try {
@@ -97,7 +123,10 @@ public class WebSocketServer {
                 out.flush();
 
                 while (!socket.isClosed()) {
-                    System.out.println("WS recv " + readMessage());
+                    String s = readMessage();
+                    if (s == null) break;
+                    System.out.println("WS recv " + s);
+                    send("Hello " + s);
                 }
             } catch (Exception ignored) {
             } finally {
