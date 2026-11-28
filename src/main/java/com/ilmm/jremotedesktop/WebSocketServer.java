@@ -11,9 +11,14 @@ import java.util.Base64;
 public class WebSocketServer {
     private final InetSocketAddress inet;
     private ServerSocket serverSocket;
+    private WebSocketListener listener = null;
 
     public WebSocketServer(InetSocketAddress inet) {
         this.inet = inet;
+    }
+
+    public void setListener(WebSocketListener listener) {
+        this.listener = listener;
     }
 
     public void start() throws IOException {
@@ -33,7 +38,7 @@ public class WebSocketServer {
     }
 
 
-    public static class WebSocketConnection implements Runnable {
+    public class WebSocketConnection implements Runnable {
         private final InputStream in;
         private final OutputStream out;
         private final Socket socket;
@@ -94,7 +99,7 @@ public class WebSocketServer {
                 out.write(frame.toByteArray());
                 out.flush();
             } catch (IOException e) {
-                e.printStackTrace();
+                if (listener != null) listener.onClose(this);
             }
         }
 
@@ -113,6 +118,8 @@ public class WebSocketServer {
                     socket.close();
                     return;
                 }
+
+                if (listener != null) listener.onOpen(this);
                 String acceptKey = generateAcceptKey(key);
                 String response = """                                                                                                                                                              
                         HTTP/1.1 101 Switching Protocols\r
@@ -125,15 +132,15 @@ public class WebSocketServer {
                 while (!socket.isClosed()) {
                     String s = readMessage();
                     if (s == null) break;
-                    System.out.println("WS recv " + s);
-                    send("Hello " + s);
+
+                    if (listener != null) listener.onMessage(this, s);
                 }
             } catch (Exception ignored) {
             } finally {
+                if (listener != null) listener.onClose(this);
                 try {
                     socket.close();
-                } catch (IOException ignored) {
-                }
+                } catch (IOException ignored) {}
             }
         }
 
@@ -148,5 +155,23 @@ public class WebSocketServer {
     public static void main(String[] args) throws IOException {
         WebSocketServer server = new WebSocketServer(new InetSocketAddress(9001));
         server.start();
+
+        server.setListener(new WebSocketListener() {
+            @Override
+            public void onOpen(WebSocketConnection webSocketConnection) {
+                System.out.println("Client connected");
+            }
+
+            @Override
+            public void onMessage(WebSocketConnection webSocketConnection, String message) {
+                System.out.println("recv msg");
+                System.out.println(message);
+            }
+
+            @Override
+            public void onClose(WebSocketConnection webSocketConnection) {
+                System.out.println("Client disconnected");
+            }
+        });
     }
 }
