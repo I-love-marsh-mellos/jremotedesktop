@@ -7,6 +7,8 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
+import java.util.HashMap;
+import java.util.Map;
 
 public class WebSocketServer {
     private final InetSocketAddress inet;
@@ -106,6 +108,7 @@ public class WebSocketServer {
         @Override
         public void run() {
             try {
+                Map<String, String> headers = new HashMap<>();
                 BufferedReader reader = new BufferedReader(new InputStreamReader(in));
                 String line;
                 String key = null;
@@ -113,13 +116,17 @@ public class WebSocketServer {
                     if (line.startsWith("Sec-WebSocket-Key:")) {
                         key = line.substring("Sec-WebSocket-Key:".length()).trim();
                     }
+
+                    if (line.contains(":")) {
+                        String[] split = line.split(":", 2);
+                        headers.put(split[0], split[1].trim());
+                    }
                 }
                 if (key == null) {
                     socket.close();
                     return;
                 }
 
-                if (listener != null) listener.onOpen(this);
                 String acceptKey = generateAcceptKey(key);
                 String response = """                                                                                                                                                              
                         HTTP/1.1 101 Switching Protocols\r
@@ -128,6 +135,8 @@ public class WebSocketServer {
                         Sec-WebSocket-Accept:""" + acceptKey + "\r\n\r\n";
                 out.write(response.getBytes(StandardCharsets.UTF_8));
                 out.flush();
+
+                if (listener != null) listener.onOpen(this, headers);
 
                 while (!socket.isClosed()) {
                     String s = readMessage();
@@ -158,8 +167,9 @@ public class WebSocketServer {
 
         server.setListener(new WebSocketListener() {
             @Override
-            public void onOpen(WebSocketConnection webSocketConnection) {
+            public void onOpen(WebSocketConnection webSocketConnection, Map<String, String> headers) {
                 System.out.println("Client connected");
+                System.out.println(headers);
             }
 
             @Override

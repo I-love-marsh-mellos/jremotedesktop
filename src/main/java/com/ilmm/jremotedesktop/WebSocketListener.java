@@ -1,7 +1,9 @@
 package com.ilmm.jremotedesktop;
 
+import java.util.Map;
+
 public interface WebSocketListener {
-    void onOpen (WebSocketServer.WebSocketConnection webSocketConnection);
+    void onOpen (WebSocketServer.WebSocketConnection webSocketConnection, Map<String, String> headers);
     void onMessage(WebSocketServer.WebSocketConnection webSocketConnection, String message);
     void onClose(WebSocketServer.WebSocketConnection webSocketConnection);
 }

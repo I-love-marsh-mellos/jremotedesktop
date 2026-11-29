@@ -54,7 +54,8 @@ public class Main {
         }
 
         try {
-            HttpServer server = HttpServer.create(new InetSocketAddress(9000), 0);
+            int port = config.getAsInt("port", 9000);
+            HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
             server.start();
 
             AuthRegistry registry = new AuthRegistry();
@@ -73,6 +74,10 @@ public class Main {
                     exchange.close();
                 }
             }));
+
+            WebSocketServer ws = new WebSocketServer(new InetSocketAddress(port + 1));
+            ws.start();
+            ws.setListener(new WSHandler(registry));
         } catch (BindException e) {
             System.out.println("Server port is already in use");
             System.out.println(e.getMessage());
