@@ -46,24 +46,26 @@ public class AuthHandler implements HttpHandler {
     public void handle(HttpExchange exchange) {
         try {
             URI uri = exchange.getRequestURI();
-            String query = uri.getRawQuery();
-
+            int caps = 0;
             if (uri.getPath().equals("/api/login")) {
                 if (exchange.getRequestMethod().equals("POST")) {
                     byte[] requestBodyBytes = exchange.getRequestBody().readAllBytes();
                     for (AuthProvider provider : registry.getProviders()) {
                         Capabilities login = provider.login(new LoginHttpExchange(exchange, requestBodyBytes));
-//                if (login != null) isRecognized = true;
+                        if (login.hasViewDisplay()) caps |= Capabilities.VIEW_DISPLAY;
+                        if (login.hasKeyboardInput()) caps |= Capabilities.KEYBOARD_INPUT;
+                        if (login.hasMouseInput()) caps |= Capabilities.MOUSE_INPUT;
                     }
                 } else {
                     for (AuthProvider provider : registry.getProviders()) {
                         Capabilities login = provider.login(new LoginHttpExchange(exchange, null));
-//                if (login != null) isRecognized = true;
+                        if (login.hasViewDisplay()) caps |= Capabilities.VIEW_DISPLAY;
+                        if (login.hasKeyboardInput()) caps |= Capabilities.KEYBOARD_INPUT;
+                        if (login.hasMouseInput()) caps |= Capabilities.MOUSE_INPUT;
                     }
                 }
             }
 
-            int caps = 0;
             for (AuthProvider provider : registry.getProviders()) {
                 Capabilities login = provider.isValidSession(new LoginHttpExchange(exchange, null));
                 if (login != null && login.hasAnything()) {

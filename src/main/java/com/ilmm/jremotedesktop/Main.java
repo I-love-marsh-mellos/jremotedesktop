@@ -79,7 +79,7 @@ public class Main {
             ws.start();
             ws.setListener(new WSHandler(registry));
         } catch (BindException e) {
-            System.out.println("Server port is already in use");
+            System.out.println("Server address is already in use");
             System.out.println(e.getMessage());
         } catch (IOException e) {
             throw new RuntimeException(e);

@@ -85,4 +85,21 @@ public class Utils {
         byte[] bBytes = b.getBytes(StandardCharsets.UTF_8);
         return MessageDigest.isEqual(aBytes, bBytes);
     }
+
+    public static Map<String, String> parseClientCookies(String cookieHeader) {
+        if (cookieHeader == null || cookieHeader.isBlank()) {
+            return Collections.emptyMap();
+        }
+
+        Map<String, String> cookies = new HashMap<>();
+        String[] pairs = cookieHeader.split(";");
+
+        for (String pair : pairs) {
+            String[] parts = pair.trim().split("=", 2);
+            if (parts.length == 2) {
+                cookies.put(parts[0].trim(), parts[1].trim());
+            }
+        }
+        return cookies;
+    }
 }

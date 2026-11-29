@@ -159,6 +159,12 @@ public class WebSocketServer {
             byte[] hash = md.digest(concat.getBytes(StandardCharsets.UTF_8));
             return Base64.getEncoder().encodeToString(hash);
         }
+
+        public void close() {
+            try {
+                socket.close();
+            } catch (IOException ignored) {}
+        }
     }
 
     public static void main(String[] args) throws IOException {
