@@ -62,8 +62,11 @@ public class Main {
             registry.register(new UsernamePasswordLogin());
             registry.register(new NoLogin());
 
+            KeyRequestHandler keyRequestHandler = new KeyRequestHandler();
+
             AuthHandler auth = AuthHandler.newAuthHandler(registry, new VideoHandler(), new UnauthorizedHandler());
             server.createContext("/api/video", auth);
+            server.createContext("/api/key", AuthHandler.fromExisting(auth, keyRequestHandler));
             server.createContext("/", AuthHandler.fromExisting(auth, exchange -> {
                 File file1 = new File("src/main/java/com/ilmm/jremotedesktop/web/index.html");
                 if (file1.exists()) {
@@ -77,11 +80,14 @@ public class Main {
 
             WebSocketServer ws = new WebSocketServer(new InetSocketAddress(port + 1));
             ws.start();
-            ws.setListener(new WSHandler(registry));
+            ws.setListener(new WSHandler(registry, keyRequestHandler, new Robot()));
         } catch (BindException e) {
             System.out.println("Server address is already in use");
             System.out.println(e.getMessage());
         } catch (IOException e) {
+            throw new RuntimeException(e);
+        } catch (AWTException e) {
+            System.out.println("Input error");
             throw new RuntimeException(e);
         }
     }

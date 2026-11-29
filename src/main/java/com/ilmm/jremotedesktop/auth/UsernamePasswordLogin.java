@@ -1,4 +1,3 @@
-
 package com.ilmm.jremotedesktop.auth;
 
 import com.ilmm.jremotedesktop.*;
@@ -28,8 +27,7 @@ public class UsernamePasswordLogin implements AuthProvider {
             String user = params.get("user");
             String pass = params.get("pass");
 
-            if (Utils.constantTimeEquals(user,
-                    Main.config.getProperties().getProperty("login-username"))) {
+            if (Utils.constantTimeEquals(user, Main.config.getProperties().getProperty("login-username"))) {
 
                 if (Utils.verifyPassword(pass, Utils.hashPassword(Main.config.getProperties().getProperty("login-password")))) {
                     int setting = Main.config.getAsInt("login-capabilities",
@@ -86,7 +84,7 @@ public class UsernamePasswordLogin implements AuthProvider {
                 sessionMap.remove(sessionId);
 
                 // Clear expired cookie in browser
-                exchange.getResponseHeaders().add("Set-Cookie", SESSION_COOKIE_NAME + "=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0");
+                exchange.getResponseHeaders().add("Set-Cookie", SESSION_COOKIE_NAME + "=; HttpOnly; SameSite=None; Path=/; Max-Age=0");
                 return null;
             }
 
@@ -95,7 +93,6 @@ public class UsernamePasswordLogin implements AuthProvider {
 
             sessionMap.put(sessionId, savedCapabilities + ":" + newExpiration);
             return new Capabilities(savedCapabilities);
-
         } catch (NumberFormatException e) {
             // Remove corrupted session entry
             sessionMap.remove(sessionId);
