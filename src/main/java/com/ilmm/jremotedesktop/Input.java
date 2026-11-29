@@ -28,9 +28,41 @@ public class Input {
         pressedButtons.remove(b);
     }
 
+    public void keyPress(String s) {
+        int[] keys = JavaScriptToKeyEventMap.getKeyCombination(s);
+        if (keys != null) {
+            for (int key : keys) {
+                keyPress(key);
+            }
+        }
+    }
+
+    public void keyRelease(String s) {
+        int[] keys = JavaScriptToKeyEventMap.getKeyCombination(s);
+        if (keys != null) {
+            for (int key : keys) {
+                keyRelease(key);
+            }
+        }
+    }
+
+    public void keyPress(int k) {
+        robot.keyPress(k);
+        pressedKeys.add(k);
+    }
+
+    public void keyRelease(int k) {
+        robot.keyRelease(k);
+        pressedKeys.add(k);
+    }
+
     public void releaseAll() {
-        for (Integer button : pressedButtons) {
+        for (int button : pressedButtons) {
             robot.mouseRelease(button);
+        }
+
+        for (int key : pressedKeys) {
+            robot.keyRelease(key);
         }
     }
 }

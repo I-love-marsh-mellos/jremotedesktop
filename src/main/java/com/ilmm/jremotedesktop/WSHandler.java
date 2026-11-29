@@ -28,7 +28,7 @@ public class WSHandler implements WebSocketListener {
         if (type == null) return;
 
         if (type.equals("auth")) {
-            Capabilities capabilities = keyRequestHandler.validKeys().get(params.get("key"));
+            Capabilities capabilities = keyRequestHandler.validKeys().remove(params.get("key"));
             if (capabilities != null) sessions.put(conn, capabilities);
         }
 
@@ -75,12 +75,25 @@ public class WSHandler implements WebSocketListener {
         }
 
         if (caps.hasKeyboardInput()) {
+            switch (type) {
+                case "k-release":
+                case "k-press": {
+                    String button = params.get("btn"); // primary, secondary, middle
 
+                    if (type.equals("k-press")) {
+                        input.keyPress(button);
+                    } else {
+                        input.keyRelease(button);
+                    }
+                    break;
+                }
+            }
         }
     }
 
     @Override
     public void onClose(WebSocketServer.WebSocketConnection conn) {
         sessions.remove(conn);
+        input.releaseAll();
     }
 }

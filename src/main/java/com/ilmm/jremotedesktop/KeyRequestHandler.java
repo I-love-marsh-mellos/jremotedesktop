@@ -30,7 +30,14 @@ public class KeyRequestHandler implements HttpHandlerWithHelpers {
 
         String key = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         keys.put(key, capabilities);
-        new Thread(() -> keys.remove(key)).start();
+        new Thread(() -> {
+            try {
+                Thread.sleep(60000);
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+            keys.remove(key);
+        }).start();
     }
 
     public Map<String, Capabilities> validKeys() {
