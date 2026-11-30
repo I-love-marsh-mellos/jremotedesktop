@@ -52,6 +52,7 @@ public class AuthHandler implements HttpHandler {
                     byte[] requestBodyBytes = exchange.getRequestBody().readAllBytes();
                     for (AuthProvider provider : registry.getProviders()) {
                         Capabilities login = provider.login(new LoginHttpExchange(exchange, requestBodyBytes));
+                        if (login == null) continue;
                         if (login.hasViewDisplay()) caps |= Capabilities.VIEW_DISPLAY;
                         if (login.hasKeyboardInput()) caps |= Capabilities.KEYBOARD_INPUT;
                         if (login.hasMouseInput()) caps |= Capabilities.MOUSE_INPUT;

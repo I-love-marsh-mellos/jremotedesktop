@@ -17,9 +17,10 @@ public class Main {
     public static final int FRAME_RATE = 30;
     public static MpegCapture capture;
     public static Config config;
+    public static File APPDATA = AppDataDir.getAppDataDirectory(APPLICATION_NAME);
 
     public static void main(String[] args) {
-        File file = new File(AppDataDir.getAppDataDirectory(APPLICATION_NAME), "config.txt");
+        File file = new File(APPDATA, "config.txt");
         System.out.println("Config file " + file.getAbsolutePath());
         try {
             config = new Config(file);
@@ -65,6 +66,7 @@ public class Main {
             KeyRequestHandler keyRequestHandler = new KeyRequestHandler();
 
             AuthHandler auth = AuthHandler.newAuthHandler(registry, new VideoHandler(), new UnauthorizedHandler());
+            server.createContext("/assets", new AssetsDirectory(new File("src/main/java/com/ilmm/jremotedesktop/web/assets"), "/assets"));
             server.createContext("/api/video", auth);
             server.createContext("/api/key", AuthHandler.fromExisting(auth, keyRequestHandler));
             server.createContext("/", AuthHandler.fromExisting(auth, exchange -> {
@@ -80,14 +82,14 @@ public class Main {
 
             WebSocketServer ws = new WebSocketServer(new InetSocketAddress(port + 1));
             ws.start();
-            ws.setListener(new WSHandler(registry, keyRequestHandler, new Robot()));
+            ws.setListener(new WSHandler(registry, keyRequestHandler, new Input(new Robot())));
         } catch (BindException e) {
             System.out.println("Server address is already in use");
             System.out.println(e.getMessage());
         } catch (IOException e) {
             throw new RuntimeException(e);
         } catch (AWTException e) {
-            System.out.println("Input error");
+            System.out.println("AWT Exception");
             throw new RuntimeException(e);
         }
     }

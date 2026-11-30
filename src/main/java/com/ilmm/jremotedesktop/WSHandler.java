@@ -29,7 +29,13 @@ public class WSHandler implements WebSocketListener {
 
         if (type.equals("auth")) {
             Capabilities capabilities = keyRequestHandler.validKeys().remove(params.get("key"));
-            if (capabilities != null) sessions.put(conn, capabilities);
+            if (capabilities != null) {
+                conn.send("authenticated");
+                sessions.put(conn, capabilities);
+            } else {
+                conn.send("unauthenticated");
+                conn.close();
+            }
         }
 
         Capabilities caps = sessions.get(conn);

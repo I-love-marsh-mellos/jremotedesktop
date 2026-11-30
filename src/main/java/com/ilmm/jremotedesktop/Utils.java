@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange;
 
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
+import java.io.File;
 import java.io.IOException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -101,5 +102,15 @@ public class Utils {
             }
         }
         return cookies;
+    }
+
+    public static boolean isPathUnsafe(File baseDir, File userInput) {
+        try {
+            String basePath = baseDir.getAbsolutePath();
+            String resolvedPath = userInput.toPath().normalize().toFile().getAbsolutePath();
+            return !resolvedPath.startsWith(basePath);
+        } catch (Exception e) {
+            return false;
+        }
     }
 }
