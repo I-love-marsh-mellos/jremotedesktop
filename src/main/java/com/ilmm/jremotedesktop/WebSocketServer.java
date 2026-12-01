@@ -123,6 +123,7 @@ public class WebSocketServer {
                     }
                 }
                 if (key == null) {
+                    // add normal http support
                     socket.close();
                     return;
                 }

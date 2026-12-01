@@ -11,6 +11,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.net.BindException;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 
 public class Main {
     public static final String APPLICATION_NAME = "jremotedesktop";
@@ -69,6 +70,11 @@ public class Main {
             server.createContext("/assets", new AssetsDirectory(new File("src/main/java/com/ilmm/jremotedesktop/web/assets"), "/assets"));
             server.createContext("/api/video", auth);
             server.createContext("/api/key", AuthHandler.fromExisting(auth, keyRequestHandler));
+            server.createContext("/api/hostname", AuthHandler.fromExisting(auth, exchange -> {
+                byte[] bytes = config.getProperties().getProperty("server-name", Utils.getHostname()).getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+            }));
             server.createContext("/", AuthHandler.fromExisting(auth, exchange -> {
                 File file1 = new File("src/main/java/com/ilmm/jremotedesktop/web/index.html");
                 if (file1.exists()) {

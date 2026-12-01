@@ -6,7 +6,9 @@ import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 import java.io.File;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.URLDecoder;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -111,6 +113,16 @@ public class Utils {
             return !resolvedPath.startsWith(basePath);
         } catch (Exception e) {
             return false;
+        }
+    }
+
+    public static String getHostname() {
+        try {
+            InetAddress localHost = InetAddress.getLocalHost();
+            return localHost.getHostName();
+        } catch (UnknownHostException e) {
+            e.printStackTrace();
+            return null;
         }
     }
 }

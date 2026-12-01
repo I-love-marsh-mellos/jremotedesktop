@@ -6,13 +6,15 @@ window.ws = (() => {
         console.log("Connecting WS");
         const res = await fetch("/api/key");
         if (!res.ok) {
+            window.location.reload();
             throw new Error("ws auth key request error");
         }
 
+    
         const key = await res.text();
 
         const port = 9001;
-        ws = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.hostname}:${port}`);
+        ws = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.hostname}:${port}`);
         ws.onopen = () => {
             ws.send(toSearchParams({
                 type: "auth",
@@ -29,6 +31,7 @@ window.ws = (() => {
         ws.onerror = () => {
             setTimeout(connect, 3000);
         }
+        
         window.wsDebug = ws;
     }
 
