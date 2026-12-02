@@ -2,7 +2,7 @@ package com.ilmm.jremotedesktop;
 
 import com.ilmm.jremotedesktop.auth.AuthRegistry;
 
-import java.awt.event.MouseEvent;
+import java.awt.event.InputEvent;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -17,83 +17,91 @@ public class WSHandler implements WebSocketListener {
     }
 
     @Override
-    public void onOpen(WebSocketServer.WebSocketConnection conn, Map<String, String> headers) {
+    public void onOpen(WebSocketServer.WebSocketConnection conn, String path, Map<String, String> headers) {
 
     }
 
     @Override
     public void onMessage(WebSocketServer.WebSocketConnection conn, String message) {
-        Map<String, String> params = Utils.parseQueryParams(message);
-        String type = params.get("type");
-        if (type == null) return;
+        try {
+            Map<String, String> params = Utils.parseQueryParams(message);
+            String type = params.get("type");
+            if (type == null) return;
 
-        if (type.equals("auth")) {
-            Capabilities capabilities = keyRequestHandler.validKeys().remove(params.get("key"));
-            if (capabilities != null) {
-                conn.send("authenticated");
-                sessions.put(conn, capabilities);
-            } else {
-                conn.send("unauthenticated");
-                conn.close();
-            }
-        }
-
-        Capabilities caps = sessions.get(conn);
-        if (caps == null) {
-            return;
-        }
-
-        if (caps.hasMouseInput()) {
-            switch (type) {
-                case "m-move": {
-                    int x = Integer.parseInt("x");
-                    int y = Integer.parseInt("y");
-                    input.mouseMove(x, y);
-                    break;
-                }
-                case "m-release":
-                case "m-press": {
-                    String button = params.get("btn"); // primary, secondary, middle
-                    int b = 0;
-                    switch (button) {
-                        case "primary": {
-                            b = MouseEvent.BUTTON1;
-                            break;
-                        }
-                        case "secondary": {
-                            b = MouseEvent.BUTTON2;
-                            break;
-                        }
-                        case "middle": {
-                            b = MouseEvent.BUTTON3;
-                            break;
-                        }
-                    }
-
-                    if (type.equals("m-press")) {
-                        input.mousePress(b);
-                    } else {
-                        input.mouseRelease(b);
-                    }
-                    break;
+            if (type.equals("auth")) {
+                Capabilities capabilities = keyRequestHandler.validKeys().remove(params.get("key"));
+                if (capabilities != null) {
+                    conn.send("authenticated");
+                    sessions.put(conn, capabilities);
+                } else {
+                    conn.send("unauthenticated");
+                    conn.close();
                 }
             }
-        }
 
-        if (caps.hasKeyboardInput()) {
-            switch (type) {
-                case "k-release":
-                case "k-press": {
-                    String button = params.get("btn"); // primary, secondary, middle
+            Capabilities caps = sessions.get(conn);
+            if (caps == null) {
+                return;
+            }
 
-                    if (type.equals("k-press")) {
-                        input.keyPress(button);
-                    } else {
-                        input.keyRelease(button);
+            caps = new Capabilities(Capabilities.MOUSE_INPUT | Capabilities.KEYBOARD_INPUT | Capabilities.VIEW_DISPLAY);
+
+            if (caps.hasMouseInput()) {
+                switch (type) {
+                    case "m-move": {
+                        int x = Integer.parseInt(params.get("x"));
+                        int y = Integer.parseInt(params.get("y"));
+                        input.mouseMove(x, y);
+                        break;
                     }
-                    break;
+                    case "m-release":
+                    case "m-press": {
+                        String button = params.get("key"); // primary, secondary, middle
+                        int b = 0;
+                        switch (button) {
+                            case "primary": {
+                                b = InputEvent.BUTTON1_DOWN_MASK;
+                                break;
+                            }
+                            case "secondary": {
+                                b = InputEvent.BUTTON3_DOWN_MASK;
+                                break;
+                            }
+                            case "middle": {
+                                b = InputEvent.BUTTON2_DOWN_MASK;
+                                break;
+                            }
+                        }
+
+                        if (b == 0) return;
+
+                        if (type.equals("m-press")) {
+                            input.mousePress(b);
+                        } else {
+                            input.mouseRelease(b);
+                        }
+                        break;
+                    }
                 }
             }
+
+            if (caps.hasKeyboardInput()) {
+                switch (type) {
+                    case "k-release":
+                    case "k-press": {
+                        String button = params.get("key"); // primary, secondary, middle
+
+                        if (type.equals("k-press")) {
+                            input.keyPress(button);
+                        } else {
+                            input.keyRelease(button);
+                        }
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable o) {
+            o.printStackTrace();
         }
     }
 

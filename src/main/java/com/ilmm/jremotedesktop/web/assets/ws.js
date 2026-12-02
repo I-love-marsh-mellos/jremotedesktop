@@ -10,7 +10,7 @@ window.ws = (() => {
             throw new Error("ws auth key request error");
         }
 
-    
+
         const key = await res.text();
 
         const port = 9001;
@@ -31,8 +31,47 @@ window.ws = (() => {
         ws.onerror = () => {
             setTimeout(connect, 3000);
         }
-        
+
         window.wsDebug = ws;
+    }
+
+    function send(o) {
+        ws.send(toSearchParams(o));
+    }
+
+    function keyDown(key) {
+        send({
+            type: "k-press",
+            key
+        });
+    }
+
+    function keyUp(key) {
+        send({
+            type: "k-release",
+            key
+        });
+    }
+
+    function mouseDown(key) {
+        send({
+            type: "m-press",
+            key
+        });
+    }
+
+    function mouseUp(key) {
+        send({
+            type: "m-release",
+            key
+        });
+    }
+
+    function mouseMove(x, y) {
+        send({
+            type: "m-move",
+            x, y
+        });
     }
 
     function toSearchParams(obj) {
@@ -46,5 +85,5 @@ window.ws = (() => {
         return params.toString();
     }
 
-    return { connect };
+    return { connect, keyDown, keyUp, mouseDown, mouseUp, mouseMove };
 })();
