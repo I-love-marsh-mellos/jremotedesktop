@@ -120,9 +120,8 @@
         const naturalX = Math.round((relX / bounds.width) * img.naturalWidth);
         const naturalY = Math.round((relY / bounds.height) * img.naturalHeight);
 
-        console.log({ naturalX, naturalY });
+        ws.mouseMove(naturalX, naturalY);
     });
-
 
     window.addEventListener("contextmenu", e => {
         e.preventDefault();

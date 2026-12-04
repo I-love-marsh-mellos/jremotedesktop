@@ -34,6 +34,8 @@ public class Input {
             for (int key : keys) {
                 keyPress(key);
             }
+
+            if (keys.length > 0) System.out.println("Unknown Key " + s);
         }
     }
 

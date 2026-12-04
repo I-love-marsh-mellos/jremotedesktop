@@ -10,11 +10,9 @@ window.ws = (() => {
             throw new Error("ws auth key request error");
         }
 
-
         const key = await res.text();
 
-        const port = 9001;
-        ws = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.hostname}:${port}`);
+        ws = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.hostname}:${window.location.port}`);
         ws.onopen = () => {
             ws.send(toSearchParams({
                 type: "auth",
@@ -25,7 +23,7 @@ window.ws = (() => {
         }
 
         ws.onclose = () => {
-            setTimeout(connect, 3000);
+            ws.onerror();
         }
 
         ws.onerror = () => {

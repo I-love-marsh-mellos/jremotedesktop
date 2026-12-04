@@ -110,4 +110,9 @@ public class WSHandler implements WebSocketListener {
         sessions.remove(conn);
         input.releaseAll();
     }
+
+    @Override
+    public void onBinary(WebSocketServer.WebSocketConnection webSocketConnection, byte[] message) {
+        // not used
+    }
 }

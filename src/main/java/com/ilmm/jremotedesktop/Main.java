@@ -57,8 +57,6 @@ public class Main {
 
         try {
             int port = config.getAsInt("port", 9000);
-            HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
-            server.start();
 
             AuthRegistry registry = new AuthRegistry();
             registry.register(new UsernamePasswordLogin());
@@ -67,16 +65,18 @@ public class Main {
             KeyRequestHandler keyRequestHandler = new KeyRequestHandler();
 
             AuthHandler auth = AuthHandler.newAuthHandler(registry, new VideoHandler(), new UnauthorizedHandler());
-            server.createContext("/assets", new AssetsDirectory(new File("src/main/java/com/ilmm/jremotedesktop/web/assets"), "/assets"));
-            server.createContext("/api/video", auth);
-            server.createContext("/api/key", AuthHandler.fromExisting(auth, keyRequestHandler));
-            server.createContext("/api/hostname", AuthHandler.fromExisting(auth, exchange -> {
-                byte[] bytes = config.getProperties().getProperty("server-name", Utils.getHostname()).getBytes(StandardCharsets.UTF_8);
-                exchange.sendResponseHeaders(200, bytes.length);
-                exchange.getResponseBody().write(bytes);
-            }));
-            server.createContext("/", AuthHandler.fromExisting(auth, exchange -> {
-                File file1 = new File("src/main/java/com/ilmm/jremotedesktop/web/index.html");
+
+            WebSocketServer ws = new WebSocketServer(new InetSocketAddress(port));
+            ws.start();
+            ws.setListener(new WSHandler(registry, keyRequestHandler, new Input(new Robot())));
+
+            RouteHandler routeHandler = new RouteHandler();
+
+            routeHandler.add("/api/video", auth);
+            routeHandler.add("/api/key", AuthHandler.fromExisting(auth, keyRequestHandler));
+            routeHandler.add("/assets", new AssetsDirectory(new File("src/main/resources/web/assets"), "/assets"));
+            routeHandler.add("/", AuthHandler.fromExisting(auth, exchange -> {
+                File file1 = new File("src/main/resources/web/index.html");
                 if (file1.exists()) {
                     exchange.sendResponseHeaders(200, file1.length());
                     try (FileInputStream fis = new FileInputStream(file1)) {
@@ -85,10 +85,13 @@ public class Main {
                     exchange.close();
                 }
             }));
+            routeHandler.add("/api/hostname", AuthHandler.fromExisting(auth, exchange -> {
+                byte[] bytes = config.getProperties().getProperty("server-name", Utils.getHostname()).getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+            }));
 
-            WebSocketServer ws = new WebSocketServer(new InetSocketAddress(port + 1));
-            ws.start();
-            ws.setListener(new WSHandler(registry, keyRequestHandler, new Input(new Robot())));
+            ws.setHttpHandler(routeHandler);
         } catch (BindException e) {
             System.out.println("Server address is already in use");
             System.out.println(e.getMessage());
@@ -100,7 +103,7 @@ public class Main {
         }
     }
 
-    private static boolean isWaylandSession() {
+    public static boolean isWaylandSession() {
         String waylandDisplay = System.getenv("WAYLAND_DISPLAY");
         String sessionType = System.getenv("XDG_SESSION_TYPE");
         return (waylandDisplay != null && !waylandDisplay.isBlank())

@@ -4,7 +4,7 @@ import com.sun.net.httpserver.HttpExchange;
 
 import java.io.IOException;
 import java.io.OutputStream;
-import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 
 public class VideoHandler implements HttpHandlerWithHelpers {
     @Override
@@ -34,16 +34,31 @@ public class VideoHandler implements HttpHandlerWithHelpers {
         exchange.sendResponseHeaders(200, 0);
 
         OutputStream outputStream = exchange.getResponseBody();
-        Main.capture.addListener(new FrameCaptureListener() {
+        CountDownLatch latch = new CountDownLatch(1);
+
+        FrameCaptureListener listener = new FrameCaptureListener() {
             @Override
             public void framePacket(byte[] jpegFrame) {
                 try {
                     outputStream.write(jpegFrame);
+                    outputStream.flush(); // Ensure data is pushed immediately
                 } catch (IOException e) {
-                    exchange.close();
                     Main.capture.removeListener(this);
+                    latch.countDown(); // Unblock the handler thread
                 }
             }
-        });
+        };
+
+        Main.capture.addListener(listener);
+
+        try {
+            // Block this thread from exiting so the connection stays alive
+            latch.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            Main.capture.removeListener(listener);
+            exchange.close();
+        }
     }
 }

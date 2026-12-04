@@ -52,9 +52,7 @@ public class AssetsDirectory implements HttpHandler {
                             exchange.close();
                             return;
                         }
-                    } catch (
-                            Exception ignored) {
-                    }
+                    } catch (Exception ignored) {}
                 }
 
                 String type = Files.probeContentType(file.toPath());

@@ -6,7 +6,6 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -44,41 +43,49 @@ public class MpegCapture {
             byte[] typeBytes = subtype.getBytes(StandardCharsets.US_ASCII);
             DirectByteArrayOutputStream baos = new DirectByteArrayOutputStream(512 * 1024);
 
-            while (!Thread.currentThread().isInterrupted()) {
-                BufferedImage screenCapture = robot.createScreenCapture(bounds);
-                baos.reset();
+            try {
+                while (!Thread.currentThread().isInterrupted()) {
+                    BufferedImage screenCapture = robot.createScreenCapture(bounds);
+                    baos.reset();
 
-                try {
-                    baos.write(BOUNDARY_AND_TYPE);
-                    baos.write(typeBytes);
-                    baos.write(CONTENT_LENGTH_PREFIX);
-                    int lengthOffset = baos.size();
-                    for (int i = 0; i < LENGTH_DIGITS; i++) {
-                        baos.write(' ');
+                    try {
+                        baos.write(BOUNDARY_AND_TYPE);
+                        baos.write(typeBytes);
+                        baos.write(CONTENT_LENGTH_PREFIX);
+                        int lengthOffset = baos.size();
+                        for (int i = 0; i < LENGTH_DIGITS; i++) {
+                            baos.write(' ');
+                        }
+                        baos.write(HEADER_SUFFIX);
+
+                        int imageStart = baos.size();
+                        ImageIO.write(screenCapture, format.name(), baos);
+                        int imageSize = baos.size() - imageStart;
+
+                        byte[] buf = baos.getBuffer();
+                        String lenStr = String.valueOf(imageSize);
+                        int pad = LENGTH_DIGITS - lenStr.length();
+                        for (int i = 0; i < lenStr.length(); i++) {
+                            buf[lengthOffset + pad + i] = (byte) lenStr.charAt(i);
+                        }
+
+                        baos.write(CRLF);
+                        sendAll(buf);
+                    } catch (IOException e) {
+                        break;
                     }
-                    baos.write(HEADER_SUFFIX);
 
-                    int imageStart = baos.size();
-                    ImageIO.write(screenCapture, format.name(), baos);
-                    int imageSize = baos.size() - imageStart;
-
-                    byte[] buf = baos.getBuffer();
-                    String lenStr = String.valueOf(imageSize);
-                    int pad = LENGTH_DIGITS - lenStr.length();
-                    for (int i = 0; i < lenStr.length(); i++) {
-                        buf[lengthOffset + pad + i] = (byte) lenStr.charAt(i);
+                    try {
+                        Thread.sleep(1000 / Main.FRAME_RATE);
+                    } catch (InterruptedException e) {
+                        break;
                     }
-
-                    baos.write(CRLF);
-                    sendAll(buf);
-                } catch (IOException e) {
-                    break;
                 }
-
-                try {
-                    Thread.sleep(1000 / Main.FRAME_RATE);
-                } catch (InterruptedException e) {
-                    break;
+            } catch (SecurityException e) {
+                if (Main.isWaylandSession()) {
+                    System.out.println("Wayland capture error");
+                } else {
+                    System.out.println("Capture error");
                 }
             }
         });

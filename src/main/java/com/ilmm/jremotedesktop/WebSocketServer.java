@@ -2,22 +2,22 @@ package com.ilmm.jremotedesktop;
 
 import com.sun.net.httpserver.*;
 
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLServerSocketFactory;
 import java.io.*;
-import java.net.InetSocketAddress;
-import java.net.ServerSocket;
-import java.net.Socket;
-import java.net.URI;
+import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.*;
 
+
 public class WebSocketServer {
     private final InetSocketAddress inet;
+    private final SSLContext ssl;
     private ServerSocket serverSocket;
-    private WebSocketListener listener = null;
+    private WebSocketListener listener;
 
     private static final Map<Integer, String> REASONS = new HashMap<>();
-
     static {
         REASONS.put(200, "OK");
         REASONS.put(201, "Created");
@@ -44,9 +44,14 @@ public class WebSocketServer {
 
     private HttpHandler handler;
 
-
     public WebSocketServer(InetSocketAddress inet) {
         this.inet = inet;
+        this.ssl = null;
+    }
+
+    public WebSocketServer(InetSocketAddress inet, SSLContext sslContext) {
+        this.inet = inet;
+        this.ssl = sslContext;
     }
 
     public void setListener(WebSocketListener listener) {
@@ -54,7 +59,12 @@ public class WebSocketServer {
     }
 
     public void start() throws IOException {
-        serverSocket = new ServerSocket(inet.getPort(), 0, inet.getAddress());
+        if (this.ssl != null) {
+            SSLServerSocketFactory factory = this.ssl.getServerSocketFactory();
+            serverSocket = factory.createServerSocket(inet.getPort(), 0, inet.getAddress());
+        } else {
+            serverSocket = new ServerSocket(inet.getPort(), 0, inet.getAddress());
+        }
 
         Thread thread = new Thread(() -> {
             try {
@@ -64,49 +74,130 @@ public class WebSocketServer {
                 }
             } catch (IOException ignored) {
             }
-        });
+        }, "WebSocketServer");
 
         thread.start();
     }
 
+    public void setHttpHandler(HttpHandler handler) {
+        this.handler = handler;
+    }
+
+    public void stop() {
+        if (serverSocket != null) {
+            try {
+                serverSocket.close();
+                serverSocket = null;
+            } catch (IOException ignored) {}
+        }
+    }
 
     public class WebSocketConnection implements Runnable {
-        private final InputStream in;
-        private final OutputStream out;
         private final Socket socket;
-
-        public WebSocketConnection(Socket socket) throws IOException {
+        private InputStream in;
+        private OutputStream out;
+        public final HashMap<String, String> connectionData = new HashMap<>();
+        public WebSocketConnection(Socket socket) {
             this.socket = socket;
-            this.in = socket.getInputStream();
-            this.out = socket.getOutputStream();
+
+            try {
+                this.in = socket.getInputStream();
+                this.out = socket.getOutputStream();
+            } catch (IOException e) {
+//                e.printStackTrace();
+
+                if (listener != null) {
+                    listener.onClose(this);
+                }
+            }
         }
 
-        private String readMessage() throws IOException {
-            int b = in.read();
-            if (b == -1) return null;
-            b = in.read();
-            if (b == -1) return null;
-            int payloadLength = b & 0x7F;
+        private static class WebSocketFrame {
+            boolean fin;
+            int opcode;
+            byte[] payload;
+
+            WebSocketFrame(boolean fin, int opcode, byte[] payload) {
+                this.fin = fin;
+                this.opcode = opcode;
+                this.payload = payload;
+            }
+        }
+
+        private WebSocketFrame readFrame() throws IOException {
+            int b1 = in.read();
+            if (b1 == -1) return null;
+
+            int b2 = in.read();
+            if (b2 == -1) throw new EOFException();
+
+            boolean fin = (b1 & 0x80) != 0;
+            int opcode = b1 & 0x0F;
+
+            boolean masked = (b2 & 0x80) != 0;
+            int payloadLength = b2 & 0x7F;
+
             if (payloadLength == 126) {
-                payloadLength = (in.read() << 8) | in.read();
+                int b3 = in.read();
+                int b4 = in.read();
+
+                if (b3 == -1 || b4 == -1) {
+                    throw new EOFException();
+                }
+
+                payloadLength = (b3 << 8) | b4;
+
             } else if (payloadLength == 127) {
-                payloadLength = 0;
+                long len = 0;
+
+                for (int i = 0; i < 8; i++) {
+                    int b = in.read();
+
+                    if (b == -1) {
+                        throw new EOFException();
+                    }
+
+                    len = (len << 8) | (b & 0xFF);
+                }
+
+                if (len > Integer.MAX_VALUE) {
+                    throw new IOException("Frame too large");
+                }
+
+                payloadLength = (int) len;
             }
 
-            byte[] mask = new byte[4];
-            in.read(mask, 0, 4);
+            byte[] mask = null;
+
+            if (masked) {
+                mask = new byte[4];
+                readFully(mask);
+            }
+
             byte[] payload = new byte[payloadLength];
-            int read = 0;
-            while (read < payloadLength) {
-                int r = in.read(payload, read, payloadLength - read);
-                if (r == -1) break;
-                read += r;
-            }
-            for (int i = 0; i < payloadLength; i++) {
-                payload[i] = (byte) (payload[i] ^ mask[i % 4]);
+            readFully(payload);
+
+            if (masked) {
+                for (int i = 0; i < payload.length; i++) {
+                    payload[i] ^= mask[i % 4];
+                }
             }
 
-            return new String(payload, StandardCharsets.UTF_8);
+            return new WebSocketFrame(fin, opcode, payload);
+        }
+
+        private void readFully(byte[] buffer) throws IOException {
+            int offset = 0;
+
+            while (offset < buffer.length) {
+                int n = in.read(buffer, offset, buffer.length - offset);
+
+                if (n == -1) {
+                    throw new EOFException("Unexpected end of WebSocket frame");
+                }
+
+                offset += n;
+            }
         }
 
         public void send(String message) {
@@ -114,7 +205,39 @@ public class WebSocketServer {
                 byte[] payload = message.getBytes(StandardCharsets.UTF_8);
                 int payloadLength = payload.length;
                 ByteArrayOutputStream frame = new ByteArrayOutputStream();
-                frame.write(0x81);
+                frame.write(0x81); // FIN + text frame
+
+                if (payloadLength <= 125) {
+                    frame.write(payloadLength);
+                } else if (payloadLength <= 65535) {
+                    frame.write(126);
+                    frame.write((payloadLength >> 8) & 0xFF);
+                    frame.write(payloadLength & 0xFF);
+                } else {
+                    frame.write(127);
+                    long len = payload.length;
+                    for (int i = 7; i >= 0; i--) {
+                        frame.write((int) ((len >> (8 * i)) & 0xFF));
+                    }
+                }
+
+                frame.write(payload);
+                out.write(frame.toByteArray());
+                out.flush();
+            } catch (IOException e) {
+                if (listener != null) {
+                    listener.onClose(this);
+                }
+            }
+        }
+
+        public void sendBinary(byte[] data) {
+            try {
+                int payloadLength = data.length;
+                ByteArrayOutputStream frame = new ByteArrayOutputStream();
+
+                frame.write(0x82); // FIN + binary opcode
+
                 if (payloadLength <= 125) {
                     frame.write(payloadLength);
                 } else if (payloadLength <= 65535) {
@@ -124,91 +247,30 @@ public class WebSocketServer {
                 } else {
                     frame.write(127);
                     for (int i = 7; i >= 0; i--) {
-                        frame.write((payloadLength >> (8 * i)) & 0xFF);
+                        frame.write((int) (((long) payloadLength >> (8 * i)) & 0xFF));
                     }
                 }
-                frame.write(payload);
+
+                frame.write(data);
                 out.write(frame.toByteArray());
                 out.flush();
             } catch (IOException e) {
-                if (listener != null) listener.onClose(this);
+                if (listener != null) {
+                    listener.onClose(this);
+                }
             }
         }
 
-        @Override
-        public void run() {
-            boolean isWebSocket = true;
+        public boolean isConnected() {
+            return socket.isConnected();
+        }
 
+        public void close() {
             try {
-                Map<String, String> headers = new HashMap<>();
-
-                List<String> list = readHeaderLines(in);
-                String key = null;
-                String path = null;
-                for (String line : list) {
-                    if (line.startsWith("Sec-WebSocket-Key:")) {
-                        key = line.substring("Sec-WebSocket-Key:".length()).trim();
-                    }
-                    if (line.startsWith("GET ")) {
-                        path = line.substring("GET ".length()).trim();
-                        path = path.substring(0, path.lastIndexOf(" HTTP/"));
-                    }
-                }
-
-                if (key == null) {
-                    isWebSocket = false;
-                    handle(list, in, socket);
-                    return;
-                }
-
-                String acceptKey = generateAcceptKey(key);
-                String response = """                                                                                                                                                              
-                        HTTP/1.1 101 Switching Protocols\r
-                        Upgrade: websocket\r
-                        Connection: Upgrade\r
-                        Sec-WebSocket-Accept:""" + acceptKey + "\r\n\r\n";
-                out.write(response.getBytes(StandardCharsets.UTF_8));
-                out.flush();
-
-                if (listener != null) listener.onOpen(this, path, headers);
-
-                while (!socket.isClosed()) {
-                    String s = readMessage();
-                    if (s == null) break;
-
-                    if (listener != null) listener.onMessage(this, s);
-                }
+                socket.close();
             } catch (Exception ignored) {
-            } finally {
-                if (listener != null && isWebSocket) listener.onClose(this);
-                try {
-                    socket.close();
-                } catch (IOException ignored) {}
             }
         }
-
-        private List<String> readHeaderLines(InputStream in) throws IOException {
-            List<String> lines = new ArrayList<>();
-            ByteArrayOutputStream lineBuffer = new ByteArrayOutputStream();
-            int prev = -1, curr;
-
-            while ((curr = in.read()) != -1) {
-                if (prev == '\r' && curr == '\n') {
-                    String line = lineBuffer.toString().trim();
-                    if (line.isEmpty()) break;
-                    lines.add(line);
-                    lineBuffer.reset();
-                    prev = -1;
-                    continue;
-                }
-
-                if (prev != -1) lineBuffer.write(prev);
-                prev = curr;
-            }
-
-            return lines;
-        }
-
 
 
         private String generateAcceptKey(String key) throws Exception {
@@ -218,205 +280,329 @@ public class WebSocketServer {
             return Base64.getEncoder().encodeToString(hash);
         }
 
-        private void handle(List<String> lines, InputStream in, Socket socket) {
-            try (OutputStream out = socket.getOutputStream()) {
-                if (lines.isEmpty()) return;
+        public void run() {
+            boolean isWebsocket = true;
 
-                String[] requestLine = lines.get(0).split(" ");
-                String method = requestLine[0];
-                String path = requestLine[1];
-
-                Headers requestHeaders = new Headers();
-                for (int i = 1; i < lines.size(); i++) {
-                    String headerLine = lines.get(i);
-                    int idx = headerLine.indexOf(":");
-                    if (idx != -1) {
-                        String name = headerLine.substring(0, idx).trim();
-                        String value = headerLine.substring(idx + 1).trim();
-                        requestHeaders.add(name, value);
+            try {
+                List<String> list = readHeaderLines(in);
+                String key = null;
+                String path = null;
+                for (String line : list) {
+                    String lowercaseLine = line.toLowerCase();
+                    if (lowercaseLine.startsWith("sec-websocket-key:")) {
+                        key = line.substring("Sec-WebSocket-Key:".length()).trim();
+                    }
+                    if (lowercaseLine.startsWith("get ")) {
+                        String[] parts = line.split(" ");
+                        if (parts.length >= 2) {
+                            path = parts[1];
+                        }
                     }
                 }
 
-                URI uri;
-
-                try {
-                    uri = URI.create(path);
-                } catch (Exception e) {
-                    out.write("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n".getBytes());
+                if (key == null) {
+                    if (handler != null) {
+                        isWebsocket = false;
+                        handle(list, in, socket);
+                    }
                     return;
                 }
 
-                ByteArrayOutputStream requestBodyBuffer = new ByteArrayOutputStream();
-                if ("POST".equalsIgnoreCase(method)) {
-                    int contentLength = Integer.parseInt(requestHeaders.getFirst("Content-Length"));
-                    String cl = requestHeaders.getFirst("Content-Length");
-                    if (cl != null) contentLength = Integer.parseInt(cl);
+                String acceptKey = generateAcceptKey(key);
+                String response = """
+                        HTTP/1.1 101 Switching Protocols\r
+                        Upgrade: websocket\r
+                        Connection: Upgrade\r
+                        Sec-WebSocket-Accept:""" +  acceptKey + "\r\n\r\n";
+                out.write(response.getBytes(StandardCharsets.UTF_8));
+                out.flush();
+
+                if (listener != null) listener.onOpen(this, path, parseHeaderLines(list));
+
+                ByteArrayOutputStream messageBuffer = null;
+                int messageOpcode = -1;
+
+                while (!socket.isClosed()) {
+                    WebSocketFrame frame = readFrame();
+
+                    if (frame == null) {
+                        break;
+                    }
+
+                    switch (frame.opcode) {
+                        case 0x0: // continuation
+                            if (messageBuffer == null) {
+                                throw new IOException("Unexpected continuation frame");
+                            }
+
+                            messageBuffer.write(frame.payload);
+
+                            if (frame.fin) {
+                                byte[] message = messageBuffer.toByteArray();
+
+                                if (messageOpcode == 0x1) {
+                                    listener.onMessage(
+                                            this,
+                                            new String(message, StandardCharsets.UTF_8)
+                                    );
+                                } else if (messageOpcode == 0x2) {
+                                    listener.onBinary(this, message);
+                                }
+
+                                messageBuffer = null;
+                                messageOpcode = -1;
+                            }
+                            break;
+
+                        case 0x1: // text
+                        case 0x2: // binary
+
+                            if (messageBuffer != null) {
+                                throw new IOException("New message before previous message finished");
+                            }
+
+                            if (frame.fin) {
+                                if (frame.opcode == 0x1) {
+                                    listener.onMessage(
+                                            this,
+                                            new String(frame.payload, StandardCharsets.UTF_8)
+                                    );
+                                } else {
+                                    listener.onBinary(this, frame.payload);
+                                }
+                            } else {
+                                messageBuffer = new ByteArrayOutputStream();
+                                messageBuffer.write(frame.payload);
+                                messageOpcode = frame.opcode;
+                            }
+
+                            break;
+
+                        case 0x8: // close
+                            socket.close();
+                            return;
+
+                        case 0x9: // ping
+                            sendPong(frame.payload);
+                            break;
+
+                        case 0xA: // pong
+                            // Ignore
+                            break;
+
+                        default:
+                            throw new IOException("Unknown WebSocket opcode: " + frame.opcode);
+                    }
+                }
+            } catch (Throwable o) {
+//                o.printStackTrace();
+            } finally {
+                if (isWebsocket) {
+                    if (listener != null) listener.onClose(this);
+                    try { socket.close(); } catch(IOException ignored) {}
+                }
+            }
+        }
+
+        private synchronized void sendPong(byte[] payload) throws IOException {
+            if (payload.length > 125) {
+                throw new IOException("Pong payload cannot exceed 125 bytes");
+            }
+
+            out.write(0x8A); // FIN + PONG opcode
+            out.write(payload.length);
+            out.write(payload);
+            out.flush();
+        }
+
+        public String toString() {
+            return connectionData.values().toString();
+        }
+
+        public SocketAddress getRemoteAddress() {
+            return socket.getRemoteSocketAddress();
+        }
+    }
+
+    private void handle(List<String> lines, InputStream in, Socket socket) {
+        OutputStream out;
+        try {
+            out = socket.getOutputStream();
+            if (lines.isEmpty()) return;
+
+            String[] requestLine = lines.get(0).split(" ");
+            String method = requestLine[0];
+            String path = requestLine[1];
+
+            Headers requestHeaders = new Headers();
+            for (int i = 1; i < lines.size(); i++) {
+                String headerLine = lines.get(i);
+                int idx = headerLine.indexOf(":");
+                if (idx != -1) {
+                    String name = headerLine.substring(0, idx).trim();
+                    String value = headerLine.substring(idx + 1).trim();
+                    requestHeaders.add(name, value);
+                }
+            }
+
+            URI uri;
+            try {
+                String sanitizedPath = path.replace("[", "%5B").replace("]", "%5D");
+                uri = URI.create(sanitizedPath);
+            } catch (Exception e) {
+                String errResponse = "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n";
+                out.write(errResponse.getBytes(StandardCharsets.ISO_8859_1));
+                out.flush();
+                return;
+            }
+
+            ByteArrayOutputStream requestBodyBuffer = new ByteArrayOutputStream();
+            if ("POST".equalsIgnoreCase(method)) {
+                String cl = requestHeaders.getFirst("Content-Length");
+                if (cl != null) {
+                    int contentLength = Integer.parseInt(cl);
                     byte[] body = new byte[contentLength];
                     int bytesRead = 0;
+
                     while (bytesRead < contentLength) {
                         int r = in.read(body, bytesRead, contentLength - bytesRead);
-                        if (r == -1)
-                            break;
+                        if (r == -1) break;
                         bytesRead += r;
                     }
                     requestBodyBuffer.write(body, 0, bytesRead);
                 }
+            }
 
-                Headers responseHeaders = new Headers();
-                ByteArrayOutputStream responseBody = new ByteArrayOutputStream();
+            Headers responseHeaders = new Headers();
+            final OutputStream finalOut = out;
 
-                HttpExchange exchange = new HttpExchange() {
-                    int responseCode = 200;
+            HttpExchange exchange = new HttpExchange() {
+                int responseCode = 200;
+                boolean headersSent = false;
 
-                    @Override
-                    public Headers getRequestHeaders() {
-                        return requestHeaders;
+                @Override public Headers getRequestHeaders() { return requestHeaders; }
+                @Override public Headers getResponseHeaders() { return responseHeaders; }
+                @Override public URI getRequestURI() { return uri; }
+                @Override public String getRequestMethod() { return method; }
+                @Override public HttpContext getHttpContext() { return null; }
+
+                private void writeHeaders(long responseLength) throws IOException {
+                    if (headersSent) return;
+
+                    if (responseLength > 0) {
+                        responseHeaders.set("Content-Length", String.valueOf(responseLength));
                     }
 
-                    @Override
-                    public Headers getResponseHeaders() {
-                        return responseHeaders;
-                    }
+                    StringBuilder response = new StringBuilder();
+                    response.append("HTTP/1.1 ").append(responseCode).append(" ").append(REASONS.getOrDefault(responseCode, "OK")).append("\r\n");
 
-                    @Override
-                    public URI getRequestURI() {
-                        return uri;
-                    }
-
-                    @Override
-                    public String getRequestMethod() {
-                        return method;
-                    }
-
-                    @Override
-                    public HttpContext getHttpContext() {
-                        return null;
-                    }
-
-                    @Override
-                    public void close() {
-                        try {
-                            responseHeaders.add("Content-Length", String.valueOf(responseBody.size()));
-                            StringBuilder response = new StringBuilder();
-                            response.append("HTTP/1.1 ").append(responseCode).append(" ").append(REASONS.get(responseCode)).append("\r\n");
-                            for (Map.Entry<String, List<String>> entry : responseHeaders.entrySet()) {
-                                for (String value : entry.getValue()) {
-                                    response.append(entry.getKey()).append(": ").append(value).append("\r\n");
-                                }
-                            }
-                            response.append("\r\n");
-                            out.write(response.toString().getBytes());
-                            responseBody.writeTo(out);
-                            out.flush();
-                            socket.close();
-                        } catch (IOException ignored) {
+                    for (Map.Entry<String, List<String>> entry : responseHeaders.entrySet()) {
+                        for (String value : entry.getValue()) {
+                            response.append(entry.getKey()).append(": ").append(value).append("\r\n");
                         }
                     }
+                    response.append("\r\n");
 
-                    @Override
-                    public InputStream getRequestBody() {
-                        return new ByteArrayInputStream(requestBodyBuffer.toByteArray());
-                    }
-
-                    @Override
-                    public OutputStream getResponseBody() {
-                        return responseBody;
-                    }
-
-                    @Override
-                    public void sendResponseHeaders(int rCode, long responseLength) {
-                        this.responseCode = rCode;
-                    }
-
-                    @Override
-                    public InetSocketAddress getRemoteAddress() {
-                        return (InetSocketAddress) socket.getRemoteSocketAddress();
-                    }
-
-                    @Override
-                    public int getResponseCode() {
-                        return responseCode;
-                    }
-
-                    @Override
-                    public InetSocketAddress getLocalAddress() {
-                        return (InetSocketAddress) socket.getLocalSocketAddress();
-                    }
-
-                    @Override
-                    public String getProtocol() {
-                        return "HTTP/1.1";
-                    }
-
-                    @Override
-                    public Object getAttribute(String name) {
-                        return null;
-                    }
-
-                    @Override
-                    public void setAttribute(String name, Object value) {
-                    }
-
-                    @Override
-                    public void setStreams(InputStream i, OutputStream o) {
-                    }
-
-                    @Override
-                    public HttpPrincipal getPrincipal() {
-                        return null;
-                    }
-                };
-
-                try {
-                    if (handler != null) {
-                        handler.handle(exchange);
-                    } else {
-                        exchange.sendResponseHeaders(404, -1);
-                        exchange.close();
-                    }
-                } catch (IOException e) {
-                    //                    e.printStackTrace();
-                    out.write("HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n".getBytes());
+                    finalOut.write(response.toString().getBytes(StandardCharsets.ISO_8859_1));
+                    headersSent = true;
                 }
-                exchange.close();
-            } catch (IOException ignored) {
 
-            }
-        }
+                @Override public void close() {
+                    try {
+                        if (!headersSent) {
+                            writeHeaders(0);
+                        }
+                        finalOut.flush();
+                        // Do NOT close the socket here if you want to support Keep-Alive,
+                        // or ensure it only closes when the full exchange lifecycle completes.
+                    } catch (IOException ignored) {
+                    }
+                }
 
+                @Override public InputStream getRequestBody() {
+                    return new ByteArrayInputStream(requestBodyBuffer.toByteArray());
+                }
 
-        public void close() {
+                @Override public OutputStream getResponseBody() {
+                    return finalOut;
+                }
+
+                @Override public void sendResponseHeaders(int rCode, long responseLength) throws IOException {
+                    this.responseCode = rCode;
+                    writeHeaders(responseLength);
+                }
+
+                @Override public InetSocketAddress getRemoteAddress() {
+                    return (InetSocketAddress) socket.getRemoteSocketAddress();
+                }
+
+                @Override public int getResponseCode() {
+                    return responseCode;
+                }
+
+                @Override public InetSocketAddress getLocalAddress() {
+                    return (InetSocketAddress) socket.getLocalSocketAddress();
+                }
+
+                @Override public String getProtocol() {
+                    return "HTTP/1.1";
+                }
+
+                @Override public Object getAttribute(String name) { return null; }
+                @Override public void setAttribute(String name, Object value) {}
+                @Override public void setStreams(InputStream i, OutputStream o) {}
+                @Override public HttpPrincipal getPrincipal() { return null; }
+            };
+
             try {
-                socket.close();
+                handler.handle(exchange);
+            } catch (IOException e) {
+                String errResponse = "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
+                out.write(errResponse.getBytes(StandardCharsets.ISO_8859_1));
+                out.flush();
+                exchange.close();
+            }
+
+        } catch (IOException e) {
+        } finally {
+            try {
+                if (socket != null && !socket.isClosed()) {
+                    socket.close();
+                }
             } catch (IOException ignored) {}
         }
     }
 
-    public void setHttpHandler(HttpHandler handler) {
-        this.handler = handler;
+    private static List<String> readHeaderLines(InputStream in) throws IOException {
+        List<String> lines = new ArrayList<>();
+        ByteArrayOutputStream lineBuffer = new ByteArrayOutputStream();
+        int prev = -1, curr;
+
+        while ((curr = in.read()) != -1) {
+            if (prev == '\r' && curr == '\n') {
+                String line = lineBuffer.toString().trim();
+                if (line.isEmpty()) break;
+                lines.add(line);
+                lineBuffer.reset();
+                prev = -1;
+                continue;
+            }
+
+            if (prev != -1) lineBuffer.write(prev);
+            prev = curr;
+        }
+
+        return lines;
     }
 
-    public static void main(String[] args) throws IOException {
-        WebSocketServer server = new WebSocketServer(new InetSocketAddress(9001));
-        server.start();
-
-        server.setListener(new WebSocketListener() {
-            @Override
-            public void onOpen(WebSocketConnection webSocketConnection, String path, Map<String, String> headers) {
-                System.out.println("Client connected");
-                System.out.println(headers);
+    private static Map<String, String> parseHeaderLines(List<String> lines) {
+        Map<String, String> headers = new HashMap<>();
+        for (String line : lines) {
+            if (line.contains(": ")) {
+                String[] split = line.split(": ");
+                headers.put(split[0], split[1]);
             }
-
-            @Override
-            public void onMessage(WebSocketConnection webSocketConnection, String message) {
-                System.out.println("recv msg");
-                System.out.println(message);
-            }
-
-            @Override
-            public void onClose(WebSocketConnection webSocketConnection) {
-                System.out.println("Client disconnected");
-            }
-        });
+        }
+        return headers;
     }
 }
