@@ -34,3 +34,14 @@ html, body {
 .title {
     flex: 1;
 }
+#toolbar button {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1px;
+    color: white;
+    background: none;
+    border: none;
+}

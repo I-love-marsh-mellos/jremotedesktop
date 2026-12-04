@@ -22,13 +22,32 @@ public class JavaScriptToKeyEventMap {
             case "%" -> {
                 return new int[]{KeyEvent.VK_SHIFT, KeyEvent.VK_5};
             }
+
+            case "<" -> {
+                return new int[]{KeyEvent.VK_SHIFT, KeyEvent.VK_COMMA};
+            }
+
+            case ">" -> {
+                return new int[]{KeyEvent.VK_SHIFT, KeyEvent.VK_PERIOD};
+            }
+
+            case "|" -> {
+                return new int[]{KeyEvent.VK_SHIFT, KeyEvent.VK_BACK_SLASH};
+            }
+
+            case "?" -> {
+                return new int[]{KeyEvent.VK_SHIFT, KeyEvent.VK_SLASH};
+            }
+
+            case "~" -> {
+                return new int[]{KeyEvent.VK_SHIFT, KeyEvent.VK_BACK_QUOTE};
+            }
         }
 
         return null;
     }
 
     private static int getKeyCode(String key) {
-
         switch (key) {
             // Alphabet keys
             case "a":
@@ -116,10 +135,6 @@ public class JavaScriptToKeyEventMap {
                 return -2;
             case "$":
                 return KeyEvent.VK_DOLLAR;
-            case "%":
-                return -2;
-            case "^":
-                return -2;
             case "&":
                 return KeyEvent.VK_AMPERSAND;
             case "*":
@@ -222,12 +237,18 @@ public class JavaScriptToKeyEventMap {
                 return KeyEvent.VK_BACK_SLASH;
             case "'":
                 return KeyEvent.VK_QUOTE;
+            case "\"":
+                return KeyEvent.VK_QUOTEDBL;
             case "[":
                 return KeyEvent.VK_OPEN_BRACKET;
             case "]":
                 return KeyEvent.VK_CLOSE_BRACKET;
             case "`":
                 return KeyEvent.VK_BACK_QUOTE;
+            case "{":
+                return KeyEvent.VK_BRACELEFT;
+            case "}":
+                return KeyEvent.VK_BRACERIGHT;
 
             // Numpad keys
             case "numpad0":
@@ -275,7 +296,7 @@ public class JavaScriptToKeyEventMap {
             case "contextmenu":
                 return KeyEvent.VK_CONTEXT_MENU;
             default:
-                return -1;
+                return -2;
         }
     }
 }

@@ -1,6 +1,7 @@
 "use strict";
 window.ws = (() => {
     let ws;
+    let connectCb;
 
     async function connect() {
         console.log("Connecting WS");
@@ -20,6 +21,7 @@ window.ws = (() => {
             }));
 
             console.log("WS Connected");
+            if (typeof connectCb === "function") connectCb();
         }
 
         ws.onclose = () => {
@@ -83,5 +85,13 @@ window.ws = (() => {
         return params.toString();
     }
 
-    return { connect, keyDown, keyUp, mouseDown, mouseUp, mouseMove };
+    function releaseAll() {
+
+    }
+
+    function onConnect(cb) {
+        connectCb = cb;
+    }
+
+    return { connect, keyDown, keyUp, mouseDown, mouseUp, mouseMove, releaseAll, onConnect };
 })();

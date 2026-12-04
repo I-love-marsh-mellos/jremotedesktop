@@ -35,7 +35,7 @@ public class Input {
                 keyPress(key);
             }
 
-            if (keys.length > 0) System.out.println("Unknown Key " + s);
+            if (keys.length == 0) System.out.println("Unknown Key " + s);
         }
     }
 

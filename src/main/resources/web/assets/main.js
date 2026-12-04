@@ -27,6 +27,14 @@
         document.querySelector(".title").textContent = hostname;
     });
 
+    ws.onConnect(() => {
+        const img = document.getElementById("stream");
+        const streamUrl = img.src;
+        console.log("Reconnecting MJPEG");
+        img.src = "";
+        img.src = `${streamUrl}?t=${Date.now()}`;
+    });
+
     function mbToName(which) {
         if (which === 1) {
             return "primary";
@@ -125,5 +133,8 @@
 
     window.addEventListener("contextmenu", e => {
         e.preventDefault();
+    });
+
+    window.addEventListener("blur", () => {
     });
 })();

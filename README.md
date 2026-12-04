@@ -1,3 +1,3 @@
 # jremotedesktop
 
-A simple zero dependency http based java remote desktop works on Java 8 and later
+A simple zero dependency HTTP based Java remote desktop server.
