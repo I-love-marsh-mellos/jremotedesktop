@@ -3,6 +3,8 @@ window.ws = (() => {
     let ws;
     let connectCb;
 
+    const pressed = [];
+
     async function connect() {
         console.log("Connecting WS");
         const res = await fetch("/api/key");

@@ -74,16 +74,17 @@ public class Main {
 
             routeHandler.add("/api/video", auth);
             routeHandler.add("/api/key", AuthHandler.fromExisting(auth, keyRequestHandler));
-            routeHandler.add("/assets", new AssetsDirectory(new File("src/main/resources/web/assets"), "/assets"));
+            routeHandler.add("/assets", new JarAssetsDirectory("/web/assets", "/assets"));
             routeHandler.add("/", AuthHandler.fromExisting(auth, exchange -> {
-                File file1 = new File("src/main/resources/web/index.html");
-                if (file1.exists()) {
-                    exchange.sendResponseHeaders(200, file1.length());
-                    try (FileInputStream fis = new FileInputStream(file1)) {
-                        fis.transferTo(exchange.getResponseBody());
-                    }
-                    exchange.close();
+                byte[] file1 = Utils.readFile("/web/index.html");
+                if (file1 != null) {
+                    exchange.sendResponseHeaders(200, file1.length);
+                    exchange.getResponseBody().write(file1);
+                } else {
+                    System.out.println("/web/index.html not found in jar");
+                    exchange.sendResponseHeaders(404, -1);
                 }
+                exchange.close();
             }));
             routeHandler.add("/api/hostname", AuthHandler.fromExisting(auth, exchange -> {
                 byte[] bytes = config.getProperties().getProperty("server-name", Utils.getHostname()).getBytes(StandardCharsets.UTF_8);

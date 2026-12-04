@@ -1,5 +1,16 @@
+/*!
+ * Icons from Google Material Symbols / Material Icons
+ * Copyright Google LLC. Licensed under the Apache License 2.0
+ * https://apache.org
+ */
+
 "use strict";
 (async () => {
+    const SVGs = {
+        fullscreen: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px" fill="currentColor"><path d="M3,21V16H5v3H8v2H3Zm13,0V19h3V16h2v5H16ZM3,8V3H8V5H5V8H3ZM19,8V5H16V3h5V8H19Z"/></svg>`,
+        exitFullscreen: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px" fill="currentColor"><path d="M6,21V18H3V16H8v5H6Zm10,0V16h5v2H18v3H16ZM3,8V6H6V3H8V8H3ZM16,8V3h2V6h3V8H16Z"/></svg>`
+    };
+
     ws.connect();
 
     let hostname;
@@ -136,5 +147,20 @@
     });
 
     window.addEventListener("blur", () => {
+        ws.releaseAll();
+    });
+
+    const fullscreenBtn = document.querySelector(".fullscreen");
+    fullscreenBtn.addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        fullscreenBtn.innerHTML = SVGs.exitFullscreen;
+        document.documentElement.requestFullscreen().catch((err) => {
+          console.error(`Error enabling fullscreen: ${err.message}`);
+          fullscreenBtn.innerHTML = SVGs.fullscreen;
+        });
+      } else {
+        document.exitFullscreen();
+        fullscreenBtn.innerHTML = SVGs.fullscreen;
+      }
     });
 })();

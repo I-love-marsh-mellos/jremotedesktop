@@ -4,8 +4,7 @@ import com.sun.net.httpserver.HttpExchange;
 
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
-import java.io.File;
-import java.io.IOException;
+import java.io.*;
 import java.net.InetAddress;
 import java.net.URLDecoder;
 import java.net.UnknownHostException;
@@ -13,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.*;
+import java.util.stream.Collectors;
 
 public class Utils {
     public static Map<String, String> parseQueryParams(String query) {
@@ -123,6 +123,16 @@ public class Utils {
         } catch (UnknownHostException e) {
             e.printStackTrace();
             return null;
+        }
+    }
+
+    public static byte[] readFile(String resourcePath) throws IOException {
+        try (InputStream is = Utils.class.getResourceAsStream(resourcePath)) {
+            if (is == null) {
+                throw new IllegalArgumentException("File not found in JAR: " + resourcePath);
+            }
+
+            return is.readAllBytes();
         }
     }
 }
