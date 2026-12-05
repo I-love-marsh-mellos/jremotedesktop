@@ -2,6 +2,8 @@
 window.ws = (() => {
     let ws;
     let connectCb;
+    let disconnectCb;
+    let caps = "";
 
     const pressed = [];
 
@@ -22,17 +24,25 @@ window.ws = (() => {
                 key
             }));
 
-            console.log("WS Connected");
             if (typeof connectCb === "function") connectCb();
-        }
+        };
 
         ws.onclose = () => {
             ws.onerror();
-        }
+        };
 
         ws.onerror = () => {
             setTimeout(connect, 3000);
-        }
+            if (typeof disconnectCb === "function") disconnectCb();
+        };
+
+        ws.onmessage = e => {
+            const msg = fromSearchParams(e.data);
+            
+            if (msg.authenticated === "true") {
+                caps = msg.caps;
+            }
+        };
 
         window.wsDebug = ws;
     }
@@ -42,6 +52,7 @@ window.ws = (() => {
     }
 
     function keyDown(key) {
+        if (!caps.includes("keyboard")) return;
         send({
             type: "k-press",
             key
@@ -49,6 +60,7 @@ window.ws = (() => {
     }
 
     function keyUp(key) {
+        if (!caps.includes("keyboard")) return;
         send({
             type: "k-release",
             key
@@ -56,6 +68,7 @@ window.ws = (() => {
     }
 
     function mouseDown(key) {
+        if (!caps.includes("mouse")) return;
         send({
             type: "m-press",
             key
@@ -63,6 +76,7 @@ window.ws = (() => {
     }
 
     function mouseUp(key) {
+        if (!caps.includes("mouse")) return;
         send({
             type: "m-release",
             key
@@ -70,9 +84,18 @@ window.ws = (() => {
     }
 
     function mouseMove(x, y) {
+        if (!caps.includes("mouse")) return;
         send({
             type: "m-move",
             x, y
+        });
+    }
+
+    function scroll(delta) {
+        if (!caps.includes("mouse")) return;
+        send({
+            type: "m-scroll",
+            delta
         });
     }
 
@@ -87,6 +110,10 @@ window.ws = (() => {
         return params.toString();
     }
 
+    function fromSearchParams(params) {
+        return Object.fromEntries(new URLSearchParams(params));
+    }
+
     function releaseAll() {
 
     }
@@ -95,5 +122,9 @@ window.ws = (() => {
         connectCb = cb;
     }
 
-    return { connect, keyDown, keyUp, mouseDown, mouseUp, mouseMove, releaseAll, onConnect };
+    function onDisconnect(cb) {
+        disconnectCb = cb;
+    }
+
+    return { connect, keyDown, keyUp, mouseDown, mouseUp, mouseMove, scroll, releaseAll, onConnect, onDisconnect };
 })();

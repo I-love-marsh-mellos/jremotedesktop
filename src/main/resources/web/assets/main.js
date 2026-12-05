@@ -44,6 +44,14 @@
         console.log("Reconnecting MJPEG");
         img.src = "";
         img.src = `${streamUrl}?t=${Date.now()}`;
+        document.querySelector(".disconnected").style.display = "none";
+
+        console.log("WS Connected");
+    });
+
+    ws.onDisconnect(() => {
+        console.log("Disconnected");
+        document.querySelector(".disconnected").style.display = "flex";
     });
 
     function mbToName(which) {
@@ -142,6 +150,10 @@
         ws.mouseMove(naturalX, naturalY);
     });
 
+    window.addEventListener("wheel", e => {
+        ws.scroll(Math.trunc(e.deltaY / 100));
+    });
+
     window.addEventListener("contextmenu", e => {
         e.preventDefault();
     });
@@ -152,15 +164,20 @@
 
     const fullscreenBtn = document.querySelector(".fullscreen");
     fullscreenBtn.addEventListener("click", () => {
-      if (!document.fullscreenElement) {
-        fullscreenBtn.innerHTML = SVGs.exitFullscreen;
-        document.documentElement.requestFullscreen().catch((err) => {
-          console.error(`Error enabling fullscreen: ${err.message}`);
-          fullscreenBtn.innerHTML = SVGs.fullscreen;
-        });
-      } else {
-        document.exitFullscreen();
-        fullscreenBtn.innerHTML = SVGs.fullscreen;
-      }
+        if (!document.fullscreenElement) {
+            fullscreenBtn.innerHTML = SVGs.exitFullscreen;
+            document.documentElement.requestFullscreen().catch((err) => {
+                console.error(`Error enabling fullscreen: ${err.message}`);
+                fullscreenBtn.innerHTML = SVGs.fullscreen;
+            });
+        } else {
+            document.exitFullscreen();
+            fullscreenBtn.innerHTML = SVGs.fullscreen;
+        }
     });
 })();
+
+function hideToolbar() {
+    document.getElementById("toolbar").style.display = "none";
+    document.getElementById("stream").classList.add("full");
+}

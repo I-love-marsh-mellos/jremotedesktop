@@ -1,9 +1,12 @@
-<!doctype html>
+<!-- Icons from Google Material Symbols / Material Icons
+Copyright Google LLC. Licensed under the Apache License 2.0
+https://apache.org -->
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+    <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
     <title>jremotedesktop</title>
     <script src="assets/ws.js"></script>
@@ -14,9 +17,15 @@
     <img id="stream" src="/api/video">
     <div id="toolbar">
         <span class="title">jremotedesktop</span>
+        <button title="Hide Toolbar (Refresh page to show again)" onclick="hideToolbar()">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px" fill="currentColor"><path d="M6,8V6H18V8H6ZM7.4,18.4L6,17l6-6l6,6l-1.4,1.4L12,13.8L7.4,18.4Z"/></svg>
+        </button>
         <button title="Fullscreen" class="fullscreen">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px" fill="currentColor"><path d="M3,21V16H5v3H8v2H3Zm13,0V19h3V16h2v5H16ZM3,8V3H8V5H5V8H3ZM19,8V5H16V3h5V8H19Z"/></svg>
         </button>
+    </div>
+    <div class="disconnected" style="display: none">
+        <span>Reconnecting...</span>
     </div>
 </body>
 </html>

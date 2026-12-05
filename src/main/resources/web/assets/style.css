@@ -11,10 +11,13 @@ html, body {
     object-fit: contain;
     object-position: center;
     position: absolute;
-    top: 0;
+    top: 32px;
     left: 0;
     width: 100%;
-    height: 100%;
+    height: calc(100% - 32px);
+}
+#stream.full {
+    top: 0;
 }
 #toolbar {
     position: absolute;
@@ -22,8 +25,6 @@ html, body {
     left: 0;
     width: 100%;
     height: 32px;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
     background-color: rgba(255, 255, 255, 0.20);
     display: flex;
     z-index: 1000;
@@ -45,4 +46,18 @@ html, body {
     background: none;
     border: none;
     cursor: pointer;
+}
+.disconnected {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 500;
+    font-size: 40px;
+    color: #8f8f8f;
+    background-color: rgba(0, 0, 0, 0.20);
 }

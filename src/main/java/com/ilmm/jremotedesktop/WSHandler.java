@@ -3,6 +3,8 @@ package com.ilmm.jremotedesktop;
 import com.ilmm.jremotedesktop.auth.AuthRegistry;
 
 import java.awt.event.InputEvent;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -31,10 +33,10 @@ public class WSHandler implements WebSocketListener {
             if (type.equals("auth")) {
                 Capabilities capabilities = keyRequestHandler.validKeys().remove(params.get("key"));
                 if (capabilities != null) {
-                    conn.send("authenticated");
+                    conn.send("authenticated=true&caps=" + capabilities);
                     sessions.put(conn, capabilities);
                 } else {
-                    conn.send("unauthenticated");
+                    conn.send("authenticated=false");
                     conn.close();
                 }
             }
@@ -43,8 +45,6 @@ public class WSHandler implements WebSocketListener {
             if (caps == null) {
                 return;
             }
-
-            caps = new Capabilities(Capabilities.MOUSE_INPUT | Capabilities.KEYBOARD_INPUT | Capabilities.VIEW_DISPLAY);
 
             if (caps.hasMouseInput()) {
                 switch (type) {
@@ -82,6 +82,11 @@ public class WSHandler implements WebSocketListener {
                         }
                         break;
                     }
+
+                    case "m-scroll": {
+                        int delta = Integer.parseInt(params.get("delta"));
+                        input.mouseScroll(delta);
+                    }
                 }
             }
 
@@ -97,6 +102,23 @@ public class WSHandler implements WebSocketListener {
                             input.keyRelease(button);
                         }
                         break;
+                    }
+                }
+            }
+
+            if (caps.hasClipboard()) {
+                switch (type) {
+                    case "c-read" -> {
+                        String text = ClipboardUtil.getText();
+                        if (text != null) {
+                            conn.send("type=c-contents&text=" + URLEncoder.encode(text, StandardCharsets.UTF_8));
+                        } else {
+                            conn.send(("type=c-contents&error=true"));
+                        }
+                    }
+                    case "c-write" -> {
+                        String text = params.get("text");
+                        ClipboardUtil.setText(text);
                     }
                 }
             }

@@ -67,4 +67,8 @@ public class Input {
             robot.keyRelease(key);
         }
     }
+
+    public void mouseScroll(int delta) {
+        robot.mouseWheel(delta);
+    }
 }
