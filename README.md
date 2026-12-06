@@ -8,8 +8,11 @@ Features
  - Easy to set up
  - Windows and Linux support
 
-> This program may not work on Wayland desktop sessions on linux.
+> This program may not work on Wayland desktop sessions on linux, and MacOS is untested.
 
+![App Screenshot](images/2026-12-06_15-38.png)
+
+Java 21 Runtime is required to run this application.
 ## How to run
 ```
 java -jar jremotedesktop-0.0.1.jar
