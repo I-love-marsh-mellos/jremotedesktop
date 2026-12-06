@@ -126,5 +126,9 @@ window.ws = (() => {
         disconnectCb = cb;
     }
 
-    return { connect, keyDown, keyUp, mouseDown, mouseUp, mouseMove, scroll, releaseAll, onConnect, onDisconnect };
+    function getCapabilities() {
+        return caps.split(",");
+    }
+
+    return { connect, keyDown, keyUp, mouseDown, mouseUp, mouseMove, scroll, releaseAll, onConnect, onDisconnect, getCapabilities };
 })();

@@ -3,15 +3,15 @@ package com.ilmm.jremotedesktop;
 import com.ilmm.jremotedesktop.auth.AuthRegistry;
 import com.ilmm.jremotedesktop.auth.NoLogin;
 import com.ilmm.jremotedesktop.auth.UsernamePasswordLogin;
-import com.sun.net.httpserver.HttpServer;
 
 import java.awt.*;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.net.BindException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 public class Main {
     public static final String APPLICATION_NAME = "jremotedesktop";
@@ -21,6 +21,20 @@ public class Main {
     public static File APPDATA = AppDataDir.getAppDataDirectory(APPLICATION_NAME);
 
     public static void main(String[] args) {
+        String action = args.length > 0 ? args[0].toLowerCase() : "help";
+
+        switch (action) {
+            case "setup" -> {
+                // continue
+            }
+            case "help", "--help", "-h" -> printHelp();
+            default -> {
+                System.err.println("Unknown command: " + action);
+                printHelp();
+                System.exit(1); // Indicate an error to the OS
+            }
+        }
+
         File file = new File(APPDATA, "config.txt");
         System.out.println("Config file " + file.getAbsolutePath());
 
@@ -30,8 +44,14 @@ public class Main {
             e.printStackTrace();
         }
 
-        if (!file.exists()) {
+        if (!file.exists() || action.equals("setup")) {
             QuickSetup.setup(config);
+            try {
+                config.save();
+            } catch (IOException e) {
+                System.out.println("Error saving config");
+                e.printStackTrace();
+            }
         }
 
         if (GraphicsEnvironment.isHeadless()) {
@@ -107,6 +127,29 @@ public class Main {
             System.out.println("AWT Exception");
             throw new RuntimeException(e);
         }
+    }
+
+    private static void printHelp() {
+        String jarName = "jremotedesktop.jar"; // Fallback name if running from an IDE
+
+        try {
+            var uri = Main.class.getProtectionDomain().getCodeSource().getLocation().toURI();
+            Path path = Path.of(uri);
+
+            if (Files.isRegularFile(path)) {
+                jarName = path.getFileName().toString();
+            }
+        } catch (Exception ignored) {
+            // Stick with fallback if security managers or unusual classloaders block it
+        }
+
+        System.out.printf("""
+            Usage: java -jar %s <command>
+
+            Commands:
+              setup    Run the initial setup
+              help     Show this help message
+            %n""", jarName);
     }
 
     public static boolean isWaylandSession() {

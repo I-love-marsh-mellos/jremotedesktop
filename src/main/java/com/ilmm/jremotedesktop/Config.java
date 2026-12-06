@@ -47,7 +47,10 @@ public class Config {
     }
 
     public void save() throws IOException {
-        System.out.println(properties.toString());
+        if (!file.exists()) {
+            file.getParentFile().mkdirs();
+            file.createNewFile();
+        }
         properties.store(Files.newBufferedWriter(file.toPath()), "");
     }
 
