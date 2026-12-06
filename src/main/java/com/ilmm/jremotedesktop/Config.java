@@ -35,20 +35,19 @@ public class Config {
     public Config(File file) throws IOException {
         this.file = file;
 
-        if (!file.exists()) {
-            try {
-                file.getParentFile().mkdirs();
-                Files.writeString(file.toPath(), defaultConfig);
-            } catch (IOException e) {
-                throw new IOException("Could not write config to " + file.getAbsolutePath());
-            }
-        }
-
         properties = new Properties();
-        properties.load(Files.newBufferedReader(file.toPath()));
+
+        if (file.exists()) {
+            properties.load(Files.newBufferedReader(file.toPath()));
+        }
+    }
+
+    public File getFile() {
+        return file;
     }
 
     public void save() throws IOException {
+        System.out.println(properties.toString());
         properties.store(Files.newBufferedWriter(file.toPath()), "");
     }
 

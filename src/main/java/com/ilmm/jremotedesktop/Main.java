@@ -23,10 +23,15 @@ public class Main {
     public static void main(String[] args) {
         File file = new File(APPDATA, "config.txt");
         System.out.println("Config file " + file.getAbsolutePath());
+
         try {
             config = new Config(file);
         } catch (IOException e) {
             e.printStackTrace();
+        }
+
+        if (!file.exists()) {
+            QuickSetup.setup(config);
         }
 
         if (GraphicsEnvironment.isHeadless()) {
