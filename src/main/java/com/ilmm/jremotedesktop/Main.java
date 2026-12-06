@@ -121,6 +121,7 @@ public class Main {
                 exchange.sendResponseHeaders(200, bytes.length);
                 exchange.getResponseBody().write(bytes);
             }));
+            routeHandler.add("/login", new UnauthorizedHandler());
 
             ws.setHttpHandler(routeHandler);
 

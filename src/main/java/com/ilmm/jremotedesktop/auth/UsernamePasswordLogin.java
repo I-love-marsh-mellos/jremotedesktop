@@ -42,7 +42,7 @@ public class UsernamePasswordLogin implements AuthProvider {
                     exchange.getResponseHeaders().add("Set-Cookie", SESSION_COOKIE_NAME + "=" + sessionId +
                             "; HttpOnly; SameSite=Strict; Path=/; Max-Age=" + (SESSION_TIMEOUT / 1000));
 
-                    return new Capabilities(setting);
+                    return new Capabilities(setting, false);
                 }
             }
         } catch (Exception e) {
@@ -92,7 +92,7 @@ public class UsernamePasswordLogin implements AuthProvider {
             long newExpiration = System.currentTimeMillis() + SESSION_TIMEOUT;
 
             sessionMap.put(sessionId, savedCapabilities + ":" + newExpiration);
-            return new Capabilities(savedCapabilities);
+            return new Capabilities(savedCapabilities, false);
         } catch (NumberFormatException e) {
             // Remove corrupted session entry
             sessionMap.remove(sessionId);

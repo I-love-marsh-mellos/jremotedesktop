@@ -210,3 +210,7 @@ function hideToolbar() {
     document.getElementById("toolbar").style.display = "none";
     document.getElementById("stream").classList.add("full");
 }
+
+function redirectLogin() {
+    location.href = "/login";
+}

@@ -1,10 +1,14 @@
 package com.ilmm.jremotedesktop;
 
-public record Capabilities(int setting) {
+public record Capabilities(int setting, boolean guest) {
     public static final int VIEW_DISPLAY = 1;
     public static final int KEYBOARD_INPUT = 1 << 1;
     public static final int MOUSE_INPUT = 1 << 2;
     public static final int CLIPBOARD = 1 << 4;
+
+    public Capabilities(int setting) {
+        this(setting, true);
+    }
 
     public boolean hasViewDisplay() {
         return (setting & VIEW_DISPLAY) != 0;

@@ -47,6 +47,8 @@ public class AuthHandler implements HttpHandler {
         try {
             URI uri = exchange.getRequestURI();
             int caps = 0;
+            boolean guest = true;
+
             if (uri.getPath().equals("/api/login")) {
                 if (exchange.getRequestMethod().equals("POST")) {
                     byte[] requestBodyBytes = exchange.getRequestBody().readAllBytes();
@@ -57,6 +59,7 @@ public class AuthHandler implements HttpHandler {
                         if (login.hasKeyboardInput()) caps |= Capabilities.KEYBOARD_INPUT;
                         if (login.hasMouseInput()) caps |= Capabilities.MOUSE_INPUT;
                         if (login.hasClipboard()) caps |= Capabilities.CLIPBOARD;
+                        if (!login.guest()) guest = false;
                     }
                 } else {
                     for (AuthProvider provider : registry.getProviders()) {
@@ -66,6 +69,7 @@ public class AuthHandler implements HttpHandler {
                         if (login.hasKeyboardInput()) caps |= Capabilities.KEYBOARD_INPUT;
                         if (login.hasMouseInput()) caps |= Capabilities.MOUSE_INPUT;
                         if (login.hasClipboard()) caps |= Capabilities.CLIPBOARD;
+                        if (!login.guest()) guest = false;
                     }
                 }
             }
@@ -77,15 +81,15 @@ public class AuthHandler implements HttpHandler {
                     if (login.hasKeyboardInput()) caps |= Capabilities.KEYBOARD_INPUT;
                     if (login.hasMouseInput()) caps |= Capabilities.MOUSE_INPUT;
                     if (login.hasClipboard()) caps |= Capabilities.CLIPBOARD;
+                    if (!login.guest()) guest = false;
                 }
             }
 
-            Capabilities capabilities = new Capabilities(caps);
+            Capabilities capabilities = new Capabilities(caps, guest);
 
             // allow access to upstream if at least 1 AuthProvider recognized the client, some upstream handlers will include their own ACL checks
             if (capabilities.hasAnything()) {
-                if (upstream instanceof HttpHandlerWithHelpers) {
-                    HttpHandlerWithHelpers upstream1 = (HttpHandlerWithHelpers) upstream;
+                if (upstream instanceof HttpHandlerWithHelpers upstream1) {
                     upstream1.handle(exchange, capabilities);
                 } else {
                     upstream.handle(exchange);

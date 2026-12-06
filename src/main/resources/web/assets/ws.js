@@ -45,6 +45,9 @@ window.ws = (() => {
 
                 if (msg.authenticated === "true") {
                     caps = msg.caps;
+                    if (msg.guest === "true") {
+                        document.querySelector(".login").style.display = "flex";
+                    }
                 }
 
                 if (msg.type === "c-contents") {

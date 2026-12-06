@@ -46,6 +46,8 @@ html, body {
     background: none;
     border: none;
     cursor: pointer;
+    padding: 0 8px;
+    box-sizing: content-box;
 }
 .disconnected {
     top: 0;

@@ -6,40 +6,132 @@
           content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
     <title>Login | jremotedesktop</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: black;
+            color: white;
+            font-family: Arial, Helvetica, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .center {
+            background-color: rgba(255, 255, 255, 0.20);
+            padding: 1rem;
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .center h2 {
+            text-align: center;
+            margin-bottom: 0.5rem;
+            font-size: 1.5rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .center input {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            background-color: rgba(0, 0, 0, 0.5);
+            color: white;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s, background-color 0.2s;
+        }
+
+        .center input::placeholder {
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .center input:focus {
+            border-color: white;
+            background-color: rgba(0, 0, 0, 0.75);
+        }
+
+        .center button {
+            width: 100%;
+            padding: 0.75rem;
+            margin-top: 0.5rem;
+            border: none;
+            background-color: white;
+            color: black;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        .center button:hover {
+            background-color: #e0e0e0;
+        }
+
+        .center button:active {
+            transform: scale(0.98);
+        }
+
+        #status {
+            text-align: center;
+            font-size: 0.875rem;
+            color: #ff6b6b;
+            min-height: 1.2rem;
+        }
+    </style>
 </head>
 <body>
-<div class="center">
-    <input type="username" placeholder="Username" id="user">
-    <input type="password" placeholder="Password" id="pass">
-    <button id="login">Login</button>
+<form class="center" id="login-form">
+    <h2>jremotedesktop</h2>
+    <input type="text" placeholder="Username" id="user" required autocomplete="username">
+    <input type="password" placeholder="Password" id="pass" required autocomplete="current-password">
+    <button type="submit" id="login">Login</button>
+    <div id="status"></div>
+</form>
 
-    <script>
-        (() => {
-            const username = document.getElementById("user");
-            const password = document.getElementById("pass");
-            const login = document.getElementById("login");
+<script>
+    (() => {
+        const form = document.getElementById("login-form");
+        const username = document.getElementById("user");
+        const password = document.getElementById("pass");
+        const status = document.getElementById("status");
 
-            login.addEventListener("click", async () => {
-                try {
-                    const params = new URLSearchParams();
-                    params.append("user", username.value);
-                    params.append("pass", password.value);
-                    const res = await fetch("/api/login", {
-                        method: "POST",
-                        body: params.toString()
-                    });
-                    if (res.ok) {
-                        console.log("logged in");
-                        location.reload();
-                    } else {
-                        console.log("wrong user or password");
-                    }
-                } catch (e) {
-                    console.log("network error");
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            status.textContent = "";
+
+            try {
+                const params = new URLSearchParams();
+                params.append("user", username.value);
+                params.append("pass", password.value);
+                const res = await fetch("/api/login", {
+                    method: "POST",
+                    body: params.toString()
+                });
+                if (res.ok) {
+                    status.style.color = "#6bff95";
+                    status.textContent = "Logged in!";
+                    location.href = "/";
+                } else {
+                    status.style.color = "#ff6b6b";
+                    status.textContent = "Wrong username or password.";
                 }
-            });
-        })();
-    </script>
-</div>
+            } catch (err) {
+                status.style.color = "#ff6b6b";
+                status.textContent = "Network error.";
+            }
+        });
+    })();
+</script>
 </body>
 </html>
