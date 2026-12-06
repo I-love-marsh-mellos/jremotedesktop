@@ -3,48 +3,62 @@ window.ws = (() => {
     let ws;
     let connectCb;
     let disconnectCb;
+    let clipboardCb;
     let caps = "";
 
     const pressed = [];
 
     async function connect() {
-        console.log("Connecting WS");
-        const res = await fetch("/api/key");
-        if (!res.ok) {
-            window.location.reload();
-            throw new Error("ws auth key request error");
-        }
+        try {
 
-        const key = await res.text();
-
-        ws = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.hostname}:${window.location.port}`);
-        ws.onopen = () => {
-            ws.send(toSearchParams({
-                type: "auth",
-                key
-            }));
-
-            if (typeof connectCb === "function") connectCb();
-        };
-
-        ws.onclose = () => {
-            ws.onerror();
-        };
-
-        ws.onerror = () => {
-            setTimeout(connect, 3000);
-            if (typeof disconnectCb === "function") disconnectCb();
-        };
-
-        ws.onmessage = e => {
-            const msg = fromSearchParams(e.data);
-            
-            if (msg.authenticated === "true") {
-                caps = msg.caps;
+            console.log("Connecting WS");
+            const res = await fetch("/api/key");
+            if (!res.ok) {
+                window.location.reload();
+                throw new Error("ws auth key request error");
             }
-        };
 
-        window.wsDebug = ws;
+            const key = await res.text();
+
+
+            ws = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.hostname}:${window.location.port}`);
+            ws.onopen = () => {
+                ws.send(toSearchParams({
+                    type: "auth",
+                    key
+                }));
+
+                if (typeof connectCb === "function") connectCb();
+            };
+
+            ws.onclose = () => {
+                ws.onerror();
+            };
+
+            ws.onerror = () => {
+                setTimeout(connect, 3000);
+                if (typeof disconnectCb === "function") disconnectCb();
+            };
+
+            ws.onmessage = e => {
+                const msg = fromSearchParams(e.data);
+
+                if (msg.authenticated === "true") {
+                    caps = msg.caps;
+                }
+
+                if (msg.type === "c-contents") {
+                    if (typeof clipboardCb === "function") clipboardCb(msg.text);
+                }
+            };
+
+            window.wsDebug = ws;
+        } catch (error) {
+            console.log("WS Connect error", error);
+            setTimeout(() => {
+                connect();
+            }, 3000);
+        }
     }
 
     function send(o) {
@@ -99,6 +113,24 @@ window.ws = (() => {
         });
     }
 
+    function setClipboardText(text) {
+        if (!caps.includes("clipboard")) return;
+        send({
+            type: "c-write",
+            text
+        });
+    }
+
+    function onClipboardContents(cb) {
+        clipboardCb = cb
+    }
+
+    function getClipboardContents() {
+        send({
+            type: "c-read"
+        });
+    }
+
     function toSearchParams(obj) {
         const params = new URLSearchParams();
 
@@ -130,5 +162,9 @@ window.ws = (() => {
         return caps.split(",");
     }
 
-    return { connect, keyDown, keyUp, mouseDown, mouseUp, mouseMove, scroll, releaseAll, onConnect, onDisconnect, getCapabilities };
+    return { connect, 
+        keyDown, keyUp,
+        mouseDown, mouseUp, mouseMove, scroll,
+        releaseAll, onConnect, onDisconnect, getCapabilities,
+        setClipboardText, onClipboardContents, getClipboardContents };
 })();

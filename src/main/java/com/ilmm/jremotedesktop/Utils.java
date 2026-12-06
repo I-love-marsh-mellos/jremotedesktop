@@ -5,12 +5,12 @@ import com.sun.net.httpserver.HttpExchange;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 import java.io.*;
-import java.net.InetAddress;
-import java.net.URLDecoder;
-import java.net.UnknownHostException;
+import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.security.spec.InvalidKeySpecException;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -35,7 +35,7 @@ public class Utils {
         return params;
     }
 
-    public static String hashPassword(String password) throws Exception {
+    public static String hashPassword(String password) throws NoSuchAlgorithmException, InvalidKeySpecException {
         byte[] salt = new byte[16];
         new SecureRandom().nextBytes(salt);
 
@@ -48,6 +48,10 @@ public class Utils {
 
     public static boolean verifyPassword(String password, String stored) throws Exception {
         String[] parts = stored.split(":");
+        if (parts.length != 2) {
+            System.out.println("Possibly corrupted password in config");
+            return false;
+        }
         byte[] salt = Base64.getDecoder().decode(parts[0]);
         byte[] expectedHash = Base64.getDecoder().decode(parts[1]);
 
@@ -134,5 +138,27 @@ public class Utils {
 
             return is.readAllBytes();
         }
+    }
+
+    public static List<String> getAccessibleIPs() {
+        List<String> ipList = new ArrayList<>();
+        try {
+            for (NetworkInterface netInterface : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                // Skip interfaces that are turned off or virtual/unusable
+                if (!netInterface.isUp()) {
+                    continue;
+                }
+
+                for (InetAddress address : Collections.list(netInterface.getInetAddresses())) {
+                    // Keep only standard IPv4 addresses (e.g., 127.0.0.1, 192.168.1.50)
+                    if (address instanceof Inet4Address) {
+                        ipList.add(address.getHostAddress());
+                    }
+                }
+            }
+        } catch (SocketException e) {
+            e.printStackTrace();
+        }
+        return ipList;
     }
 }

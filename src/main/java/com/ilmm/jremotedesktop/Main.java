@@ -12,6 +12,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 public class Main {
     public static final String APPLICATION_NAME = "jremotedesktop";
@@ -21,10 +22,10 @@ public class Main {
     public static File APPDATA = AppDataDir.getAppDataDirectory(APPLICATION_NAME);
 
     public static void main(String[] args) {
-        String action = args.length > 0 ? args[0].toLowerCase() : "help";
+        String action = args.length > 0 ? args[0].toLowerCase() : "run";
 
         switch (action) {
-            case "setup" -> {
+            case "setup", "run" -> {
                 // continue
             }
             case "help", "--help", "-h" -> printHelp();
@@ -36,7 +37,7 @@ public class Main {
         }
 
         File file = new File(APPDATA, "config.txt");
-        System.out.println("Config file " + file.getAbsolutePath());
+        System.out.println("Config file: " + file.getAbsolutePath());
 
         try {
             config = new Config(file);
@@ -45,6 +46,7 @@ public class Main {
         }
 
         if (!file.exists() || action.equals("setup")) {
+            System.out.println("Press Ctrl+C to cancel");
             QuickSetup.setup(config);
             try {
                 config.save();
@@ -80,8 +82,10 @@ public class Main {
             return;
         }
 
+        Input input = null;
         try {
             int port = config.getAsInt("port", 9000);
+            String host = config.getProperties().getProperty("host", "127.0.0.1");
 
             AuthRegistry registry = new AuthRegistry();
             registry.register(new UsernamePasswordLogin());
@@ -91,9 +95,10 @@ public class Main {
 
             AuthHandler auth = AuthHandler.newAuthHandler(registry, new VideoHandler(), new UnauthorizedHandler());
 
-            WebSocketServer ws = new WebSocketServer(new InetSocketAddress(port));
+            input = new Input(new Robot());
+            WebSocketServer ws = new WebSocketServer(new InetSocketAddress(host, port));
             ws.start();
-            ws.setListener(new WSHandler(registry, keyRequestHandler, new Input(new Robot())));
+            ws.setListener(new WSHandler(keyRequestHandler, input));
 
             RouteHandler routeHandler = new RouteHandler();
 
@@ -118,8 +123,18 @@ public class Main {
             }));
 
             ws.setHttpHandler(routeHandler);
+
+            System.out.println("Server address: " + host + ":" + port);
+            if (host.equals("0.0.0.0")) {
+                List<String> accessibleIPs = Utils.getAccessibleIPs();
+                System.out.println("Possible Server IPs");
+                for (String ip : accessibleIPs) {
+                    System.out.println("    http://" + ip + ":" + port);
+                }
+            } else {
+                System.out.println("    http://" + host + ":" + port);
+            }
         } catch (BindException e) {
-            System.out.println("Server address is already in use");
             System.out.println(e.getMessage());
         } catch (IOException e) {
             throw new RuntimeException(e);
@@ -127,6 +142,17 @@ public class Main {
             System.out.println("AWT Exception");
             throw new RuntimeException(e);
         }
+
+        Input finalInput = input;
+        Runtime.getRuntime().addShutdownHook(new Thread(finalInput::releaseAll));
+
+        System.out.println();
+
+        Capabilities noLogin = new Capabilities(config.getAsInt("no-login-capabilities", 0));
+        System.out.println("No-Login permissions: " + noLogin);
+
+        Capabilities login = new Capabilities(config.getAsInt("login-capabilities", 0));
+        System.out.println("Login permissions: " + login);
     }
 
     private static void printHelp() {

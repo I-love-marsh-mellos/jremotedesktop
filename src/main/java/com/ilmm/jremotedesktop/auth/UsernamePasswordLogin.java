@@ -29,7 +29,7 @@ public class UsernamePasswordLogin implements AuthProvider {
 
             if (Utils.constantTimeEquals(user, Main.config.getProperties().getProperty("login-username"))) {
 
-                if (Utils.verifyPassword(pass, Utils.hashPassword(Main.config.getProperties().getProperty("login-password")))) {
+                if (Utils.verifyPassword(pass, Main.config.getProperties().getProperty("login-password"))) {
                     int setting = Main.config.getAsInt("login-capabilities",
                             Capabilities.KEYBOARD_INPUT | Capabilities.MOUSE_INPUT | Capabilities.VIEW_DISPLAY);
 

@@ -13,7 +13,7 @@ public class WSHandler implements WebSocketListener {
     private final Input input;
     private final HashMap<WebSocketServer.WebSocketConnection, Capabilities> sessions = new HashMap<>();
 
-    public WSHandler(AuthRegistry registry, KeyRequestHandler keyRequestHandler, Input input) {
+    public WSHandler(KeyRequestHandler keyRequestHandler, Input input) {
         this.keyRequestHandler = keyRequestHandler;
         this.input = input;
     }

@@ -57,7 +57,12 @@ public class QuickSetup {
         }
 
         properties.setProperty("login-username", username);
-        properties.setProperty("login-password", password);
+        try {
+            properties.setProperty("login-password", Utils.hashPassword(password));
+        } catch (Exception e) {
+            System.out.println("Unable to hash password (This error shouldn't be possible)");
+            e.printStackTrace();
+        }
 
         // Login capabilities
         System.out.println("\nLogin Capabilities");

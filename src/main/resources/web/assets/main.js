@@ -11,7 +11,18 @@
         exitFullscreen: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24px" width="24px" fill="currentColor"><path d="M6,21V18H3V16H8v5H6Zm10,0V16h5v2H18v3H16ZM3,8V6H6V3H8V8H3ZM16,8V3h2V6h3V8H16Z"/></svg>`
     };
 
+    const clipboard = new ClipboardWrapper();
+    clipboard.onTextChangeCallback = t => {
+        console.log("New Clipboard Content " + t);
+        ws.setClipboardText(t);
+    };
+
     ws.connect();
+
+    ws.onClipboardContents(t => {
+        console.log("Updated clipboard from server " + t);
+        if (window.clipboard) clipboard.setText(t);
+    });
 
     let hostname;
 
@@ -124,12 +135,30 @@
     window.addEventListener("mousedown", e => {
         ws.mouseDown(mbToName(e.which));
         e.preventDefault();
+
+        setTimeout(() => {
+            if (ws.getCapabilities().includes("clipboard")) {
+                clipboard.request();
+                window.clipboard = clipboard;
+
+                clipboard._startPolling();
+            }
+        }, 500);
     });
 
     window.addEventListener("mouseup", e => {
         ws.mouseUp(mbToName(e.which));
         e.preventDefault();
     });
+
+    window.addEventListener("keydown", e => {
+        if (ws.getCapabilities().includes("clipboard")) {
+            if (e.key === "c" && e.ctrlKey) {e
+                console.log("Copying from server clipboard");
+                ws.getClipboardContents();
+            }
+        }
+    }, { capture: true });
 
     window.addEventListener("mousemove", e => {
         const img = document.getElementById("stream");

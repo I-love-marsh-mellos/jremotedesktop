@@ -36,6 +36,10 @@ public class MpegCapture {
         this.format = format;
     }
 
+    public Rectangle getBounds() {
+        return bounds;
+    }
+
     public void start() {
         captureThread = new Thread(() -> {
             // make sure image format cannot be changed while the capture loop is running

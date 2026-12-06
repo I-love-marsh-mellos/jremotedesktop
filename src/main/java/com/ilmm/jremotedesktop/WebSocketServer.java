@@ -563,7 +563,7 @@ public class WebSocketServer {
                 exchange.close();
             }
 
-        } catch (IOException e) {
+        } catch (IOException ignored) {
         } finally {
             try {
                 if (socket != null && !socket.isClosed()) {

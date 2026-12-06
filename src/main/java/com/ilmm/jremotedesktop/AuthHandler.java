@@ -56,13 +56,16 @@ public class AuthHandler implements HttpHandler {
                         if (login.hasViewDisplay()) caps |= Capabilities.VIEW_DISPLAY;
                         if (login.hasKeyboardInput()) caps |= Capabilities.KEYBOARD_INPUT;
                         if (login.hasMouseInput()) caps |= Capabilities.MOUSE_INPUT;
+                        if (login.hasClipboard()) caps |= Capabilities.CLIPBOARD;
                     }
                 } else {
                     for (AuthProvider provider : registry.getProviders()) {
                         Capabilities login = provider.login(new LoginHttpExchange(exchange, null));
+                        if (login == null) continue;
                         if (login.hasViewDisplay()) caps |= Capabilities.VIEW_DISPLAY;
                         if (login.hasKeyboardInput()) caps |= Capabilities.KEYBOARD_INPUT;
                         if (login.hasMouseInput()) caps |= Capabilities.MOUSE_INPUT;
+                        if (login.hasClipboard()) caps |= Capabilities.CLIPBOARD;
                     }
                 }
             }
@@ -73,6 +76,7 @@ public class AuthHandler implements HttpHandler {
                     if (login.hasViewDisplay()) caps |= Capabilities.VIEW_DISPLAY;
                     if (login.hasKeyboardInput()) caps |= Capabilities.KEYBOARD_INPUT;
                     if (login.hasMouseInput()) caps |= Capabilities.MOUSE_INPUT;
+                    if (login.hasClipboard()) caps |= Capabilities.CLIPBOARD;
                 }
             }
 
