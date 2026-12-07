@@ -27,7 +27,7 @@ java -jar jremotedesktop-0.0.1.jar setup
 
 ## Building from source
 ```
-https://github.com/I-love-marsh-mellos/jremotedesktop.git
+git clone https://github.com/I-love-marsh-mellos/jremotedesktop.git
 cd jreremotedesktop
 ./gradlew clean jar
 ```
